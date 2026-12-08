@@ -35,7 +35,8 @@ namespace Group10
                 {
                     Id = value.ReadString("id"),
                     Name = value.ReadString("name", "Untitled group"),
-                    Description = value.ReadString("description", string.Empty)
+                    Description = value.ReadString("description", string.Empty),
+                    ImageUrl = value.ReadString("image_url")
                 });
             }
             return groups;
@@ -100,7 +101,8 @@ namespace Group10
             {
                 Id = group.ReadString("id"),
                 Name = group.ReadString("name", name),
-                Description = group.ReadString("description", string.Empty)
+                Description = group.ReadString("description", string.Empty),
+                ImageUrl = group.ReadString("image_url")
             };
         }
 

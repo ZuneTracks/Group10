@@ -1,4 +1,6 @@
 using System;
+using Windows.UI.Xaml.Media;
+using Windows.UI.Xaml.Media.Imaging;
 
 namespace Group10
 {
@@ -7,6 +9,23 @@ namespace Group10
         public string Id { get; set; }
         public string Name { get; set; }
         public string Description { get; set; }
+        public string ImageUrl { get; set; }
+
+        private BitmapImage avatar;
+
+        // GroupMe's image service serves resized copies when a size suffix is appended.
+        public ImageSource Avatar
+        {
+            get
+            {
+                Uri uri;
+                if (avatar == null && !string.IsNullOrWhiteSpace(ImageUrl) && Uri.TryCreate(ImageUrl + ".preview", UriKind.Absolute, out uri))
+                {
+                    avatar = new BitmapImage(uri) { DecodePixelWidth = 96, DecodePixelType = DecodePixelType.Logical };
+                }
+                return avatar;
+            }
+        }
         public string DirectUserId { get; set; }
         public bool IsDirect { get { return !string.IsNullOrWhiteSpace(DirectUserId); } }
         public string Initials

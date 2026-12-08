@@ -56,9 +56,15 @@
                                         <ColumnDefinition Width="38" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <Border Width="34" Height="34" CornerRadius="17" Background="{StaticResource Group10BlueBrush}" VerticalAlignment="Top">
+                                    <Grid Width="34" Height="34" VerticalAlignment="Top">
+                                        <Ellipse Fill="{StaticResource Group10BlueBrush}" />
                                         <TextBlock Text="{Binding Initials}" Foreground="White" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
+                                        <Ellipse>
+                                            <Ellipse.Fill>
+                                                <ImageBrush ImageSource="{Binding Avatar}" Stretch="UniformToFill" />
+                                            </Ellipse.Fill>
+                                        </Ellipse>
+                                    </Grid>
                                     <StackPanel Grid.Column="1" Margin="8,0,0,0">
                                         <TextBlock Text="{Binding Name}" Foreground="#1E2D35" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding Description}" Foreground="#71808A" FontSize="12" TextTrimming="CharacterEllipsis" MaxLines="1" />
