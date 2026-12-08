@@ -553,6 +553,17 @@ namespace Group10
             }
         }
 
+        private void OverlayBackdrop_Tapped(object sender, Windows.UI.Xaml.Input.TappedRoutedEventArgs e)
+        {
+            ((UIElement)sender).Visibility = Visibility.Collapsed;
+        }
+
+        // Keeps taps inside a dialog from reaching the backdrop's dismiss handler.
+        private void OverlayCard_Tapped(object sender, Windows.UI.Xaml.Input.TappedRoutedEventArgs e)
+        {
+            e.Handled = true;
+        }
+
         private void CancelDirectMessageButton_Click(object sender, RoutedEventArgs e)
         {
             DirectMessagePane.Visibility = Visibility.Collapsed;
