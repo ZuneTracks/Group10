@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
@@ -17,9 +18,12 @@ namespace Group10
         private readonly TokenStore tokenStore = new TokenStore();
         private readonly ObservableCollection<ChatGroup> groups = new ObservableCollection<ChatGroup>();
         private readonly ObservableCollection<ChatMessage> messages = new ObservableCollection<ChatMessage>();
+        private const double WideLayoutWidth = 720;
         private GroupMeApiClient api;
         private PushClient push;
         private string currentUserId;
+        private bool isNarrow;
+        private bool showingConversation;
 
         public MainPage()
         {
@@ -29,12 +33,14 @@ namespace Group10
             Loaded += async (sender, args) =>
             {
                 DataTransferManager.GetForCurrentView().DataRequested += DiagnosticsShare_DataRequested;
+                SystemNavigationManager.GetForCurrentView().BackRequested += MainPage_BackRequested;
                 await RestoreSessionAsync();
                 if (Diagnostics.HasPendingCrash) SetStatus("Group10 closed unexpectedly last time. Open Diagnostics to share the report.");
             };
             Unloaded += (sender, args) =>
             {
                 DataTransferManager.GetForCurrentView().DataRequested -= DiagnosticsShare_DataRequested;
+                SystemNavigationManager.GetForCurrentView().BackRequested -= MainPage_BackRequested;
                 if (push != null) push.Stop();
             };
         }
@@ -85,10 +91,10 @@ namespace Group10
                 api = new GroupMeApiClient(token);
                 var user = await api.GetCurrentUserAsync();
                 currentUserId = user.Id;
-                groups.Clear();
-                foreach (var group in await api.GetGroupsAsync()) groups.Add(group);
+                await LoadConversationsAsync();
                 AuthenticationPane.Visibility = Visibility.Collapsed;
                 AppShell.Visibility = Visibility.Visible;
+                UpdateLayoutMode();
                 SetStatus("Signed in as " + user.Name + ".");
                 push = new PushClient(token);
                 push.MessageReceived += Push_MessageReceived;
@@ -101,10 +107,102 @@ namespace Group10
             }
         }
 
+        private async Task LoadConversationsAsync()
+        {
+            var groupsTask = api.GetGroupsAsync();
+            var chatsTask = api.GetChatsAsync();
+            var loadedGroups = await groupsTask;
+            IReadOnlyList<ChatGroup> loadedChats;
+            try
+            {
+                loadedChats = await chatsTask;
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Error("Direct message list could not be loaded.", exception);
+                loadedChats = new List<ChatGroup>();
+            }
+
+            var started = groups.Where(item => item.IsDirect && !loadedChats.Any(chat => chat.DirectUserId == item.DirectUserId)).ToList();
+            groups.Clear();
+            foreach (var conversation in loadedGroups.Concat(loadedChats).Concat(started).OrderByDescending(item => item.LastActivity))
+            {
+                groups.Add(conversation);
+            }
+            Diagnostics.Info("Loaded " + loadedGroups.Count + " groups and " + loadedChats.Count + " direct chats");
+        }
+
+        private void AppShell_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            UpdateLayoutMode();
+        }
+
+        private void UpdateLayoutMode()
+        {
+            isNarrow = AppShell.ActualWidth > 0 && AppShell.ActualWidth < WideLayoutWidth;
+            if (isNarrow)
+            {
+                ListColumn.Width = new GridLength(1, GridUnitType.Star);
+                ConversationColumn.Width = new GridLength(0);
+                Grid.SetColumn(ConversationPanel, 0);
+                ChatListPanel.Visibility = showingConversation ? Visibility.Collapsed : Visibility.Visible;
+                ConversationPanel.Visibility = showingConversation ? Visibility.Visible : Visibility.Collapsed;
+                ConversationBackButton.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                ListColumn.Width = new GridLength(320);
+                ConversationColumn.Width = new GridLength(1, GridUnitType.Star);
+                Grid.SetColumn(ConversationPanel, 1);
+                ChatListPanel.Visibility = Visibility.Visible;
+                ConversationPanel.Visibility = Visibility.Visible;
+                ConversationBackButton.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private void ShowConversation()
+        {
+            showingConversation = true;
+            UpdateLayoutMode();
+        }
+
+        private void ShowChatList()
+        {
+            showingConversation = false;
+            UpdateLayoutMode();
+        }
+
+        private void GroupsList_ItemClick(object sender, ItemClickEventArgs e)
+        {
+            if (e.ClickedItem == GroupsList.SelectedItem) ShowConversation();
+        }
+
+        private void ConversationBackButton_Click(object sender, RoutedEventArgs e)
+        {
+            ShowChatList();
+        }
+
+        private void MainPage_BackRequested(object sender, BackRequestedEventArgs e)
+        {
+            if (e.Handled) return;
+            if (DiagnosticsPane.Visibility == Visibility.Visible) DiagnosticsPane.Visibility = Visibility.Collapsed;
+            else if (DirectMessagePane.Visibility == Visibility.Visible) DirectMessagePane.Visibility = Visibility.Collapsed;
+            else if (CreateGroupPane.Visibility == Visibility.Visible) CreateGroupPane.Visibility = Visibility.Collapsed;
+            else if (isNarrow && showingConversation) ShowChatList();
+            else return;
+            e.Handled = true;
+        }
+
         private async void GroupsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             var group = GroupsList.SelectedItem as ChatGroup;
             if (group == null || api == null) return;
+            ConversationTitle.Text = group.Name;
+            ConversationInitials.Text = group.Initials;
+            ConversationAvatar.ImageSource = group.Avatar;
+            AddGroupMemberButton.Visibility = group.IsDirect ? Visibility.Collapsed : Visibility.Visible;
+            EmptyConversationText.Visibility = Visibility.Collapsed;
+            ShowConversation();
             try
             {
                 Diagnostics.Info("Opening " + (group.IsDirect ? "direct conversation " + group.DirectUserId : "group " + group.Id));
@@ -114,8 +212,8 @@ namespace Group10
                     : await api.GetMessagesAsync(group.Id);
                 foreach (var message in loadedMessages.Reverse()) messages.Add(message);
                 Diagnostics.Info("Loaded " + loadedMessages.Count + " messages");
-                ConversationTitle.Text = group.Name;
-                SetStatus(group.Name);
+                SetStatus(loadedMessages.Count == 0 ? "No messages yet." : string.Empty);
+                if (messages.Count > 0) MessagesList.ScrollIntoView(messages[messages.Count - 1]);
             }
             catch (Exception exception)
             {
@@ -230,6 +328,10 @@ namespace Group10
             groups.Clear();
             messages.Clear();
             ConversationTitle.Text = "Select a chat";
+            ConversationInitials.Text = string.Empty;
+            ConversationAvatar.ImageSource = null;
+            EmptyConversationText.Visibility = Visibility.Visible;
+            showingConversation = false;
             AppShell.Visibility = Visibility.Collapsed;
             AuthenticationPane.Visibility = Visibility.Visible;
             SetStatus("Signed out.");
@@ -239,18 +341,34 @@ namespace Group10
         {
             await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
             {
-                var selected = GroupsList.SelectedItem as ChatGroup;
-                if (selected == null) return;
-                if (!selected.IsDirect && selected.Id == message.GroupId)
-                {
-                    messages.Add(message);
-                    return;
-                }
-
+                var isDirect = string.IsNullOrWhiteSpace(message.GroupId);
                 var otherUserId = string.Equals(message.SenderId, currentUserId, StringComparison.Ordinal)
                     ? message.RecipientId
                     : message.SenderId;
-                if (selected.IsDirect && selected.DirectUserId == otherUserId) messages.Add(message);
+                var conversation = groups.FirstOrDefault(item => isDirect
+                    ? item.IsDirect && item.DirectUserId == otherUserId
+                    : !item.IsDirect && item.Id == message.GroupId);
+                var selected = GroupsList.SelectedItem as ChatGroup;
+
+                if (conversation == null && isDirect && !string.IsNullOrWhiteSpace(otherUserId))
+                {
+                    conversation = new ChatGroup { Id = "direct:" + otherUserId, DirectUserId = otherUserId, Name = message.SenderName };
+                    groups.Insert(0, conversation);
+                }
+
+                if (conversation != null)
+                {
+                    conversation.Preview = (isDirect ? string.Empty : message.SenderName + ": ") + message.Text;
+                    conversation.LastActivity = DateTimeOffset.Now;
+                    var index = groups.IndexOf(conversation);
+                    if (index > 0 && conversation != selected) groups.Move(index, 0);
+                }
+
+                if (selected != null && selected == conversation && !messages.Any(item => item.Id == message.Id))
+                {
+                    messages.Add(message);
+                    MessagesList.ScrollIntoView(message);
+                }
             });
         }
 

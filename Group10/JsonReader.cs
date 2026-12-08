@@ -61,6 +61,70 @@ namespace Group10
             };
         }
 
+        public static ChatGroup ReadGroup(JsonObject value)
+        {
+            var group = new ChatGroup
+            {
+                Id = value.ReadString("id", string.Empty),
+                Name = value.ReadString("name", "Untitled group"),
+                Description = value.ReadString("description", string.Empty),
+                ImageUrl = value.ReadString("image_url"),
+                CreatorUserId = value.ReadString("creator_user_id", string.Empty),
+                ShareUrl = value.ReadString("share_url")
+            };
+            foreach (var item in value.ReadArray("members"))
+            {
+                if (item.ValueType == JsonValueType.Object) group.Members.Add(ReadMember(item.GetObject()));
+            }
+
+            var messages = value.ReadObject("messages");
+            var preview = messages.ReadObject("preview");
+            group.LastActivity = DateTimeOffset.FromUnixTimeSeconds((long)messages.ReadNumber("last_message_created_at", value.ReadNumber("updated_at")));
+            if (preview != null) group.Preview = DescribePreview(preview.ReadString("nickname"), preview.ReadString("text"), preview.ReadArray("attachments"));
+            return group;
+        }
+
+        public static ChatGroup ReadChat(JsonObject value)
+        {
+            var otherUser = value.ReadObject("other_user");
+            var lastMessage = value.ReadObject("last_message");
+            var otherUserId = otherUser.ReadString("id", string.Empty);
+            var chat = new ChatGroup
+            {
+                Id = "direct:" + otherUserId,
+                DirectUserId = otherUserId,
+                Name = otherUser.ReadString("name", "GroupMe user"),
+                Description = "Direct message",
+                ImageUrl = otherUser.ReadString("avatar_url"),
+                LastActivity = DateTimeOffset.FromUnixTimeSeconds((long)value.ReadNumber("updated_at"))
+            };
+            if (lastMessage != null) chat.Preview = DescribePreview(null, lastMessage.ReadString("text"), lastMessage.ReadArray("attachments"));
+            return chat;
+        }
+
+        public static GroupMember ReadMember(JsonObject value)
+        {
+            var member = new GroupMember
+            {
+                Id = value.ReadString("id", string.Empty),
+                UserId = value.ReadString("user_id", string.Empty),
+                Nickname = value.ReadString("nickname", "Member"),
+                ImageUrl = value.ReadString("image_url"),
+                Muted = value.ReadString("muted") == "true"
+            };
+            foreach (var role in value.ReadArray("roles"))
+            {
+                if (role.ValueType == JsonValueType.String) member.Roles.Add(role.GetString());
+            }
+            return member;
+        }
+
+        public static string DescribePreview(string senderName, string text, JsonArray attachments)
+        {
+            if (string.IsNullOrWhiteSpace(text)) text = DescribeAttachments(attachments);
+            return string.IsNullOrWhiteSpace(senderName) ? text : senderName + ": " + text;
+        }
+
         private static string DescribeAttachments(JsonArray attachments)
         {
             foreach (var item in attachments)

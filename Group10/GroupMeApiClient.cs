@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
@@ -7,9 +9,20 @@ using Windows.Data.Json;
 
 namespace Group10
 {
+    public sealed class GroupMeApiException : Exception
+    {
+        public GroupMeApiException(HttpStatusCode statusCode, string message) : base(message)
+        {
+            StatusCode = statusCode;
+        }
+
+        public HttpStatusCode StatusCode { get; private set; }
+    }
+
     public sealed class GroupMeApiClient
     {
         private const string BaseAddress = "https://api.groupme.com/v3/";
+        private const int PageSize = 100;
         private readonly HttpClient client = new HttpClient();
 
         public GroupMeApiClient(string accessToken)
@@ -19,40 +32,46 @@ namespace Group10
 
         public async Task<GroupMeUser> GetCurrentUserAsync()
         {
-            var response = await GetAsync("users/me");
-            var user = response.ReadObject("response");
+            var user = (await GetAsync("users/me")).ReadObject("response");
             return new GroupMeUser { Id = user.ReadString("id"), Name = user.ReadString("name", "GroupMe user") };
         }
 
         public async Task<IReadOnlyList<ChatGroup>> GetGroupsAsync()
         {
-            var response = await GetAsync("groups");
             var groups = new List<ChatGroup>();
-            foreach (var item in response.ReadArray("response"))
+            for (var page = 1; ; page++)
             {
-                var value = item.GetObject();
-                groups.Add(new ChatGroup
+                var response = await GetAsync("groups?omit=memberships&per_page=" + PageSize + "&page=" + page);
+                var items = response == null ? new JsonArray() : response.ReadArray("response");
+                foreach (var item in items)
                 {
-                    Id = value.ReadString("id"),
-                    Name = value.ReadString("name", "Untitled group"),
-                    Description = value.ReadString("description", string.Empty),
-                    ImageUrl = value.ReadString("image_url")
-                });
+                    if (item.ValueType == JsonValueType.Object) groups.Add(JsonReader.ReadGroup(item.GetObject()));
+                }
+                if (items.Count < PageSize) return groups;
             }
-            return groups;
+        }
+
+        public async Task<IReadOnlyList<ChatGroup>> GetChatsAsync()
+        {
+            var chats = new List<ChatGroup>();
+            for (var page = 1; page <= 10; page++)
+            {
+                var response = await GetAsync("chats?per_page=" + PageSize + "&page=" + page);
+                var items = response == null ? new JsonArray() : response.ReadArray("response");
+                foreach (var item in items)
+                {
+                    if (item.ValueType == JsonValueType.Object) chats.Add(JsonReader.ReadChat(item.GetObject()));
+                }
+                if (items.Count < PageSize) break;
+            }
+            return chats;
         }
 
         public async Task<IReadOnlyList<ChatMessage>> GetMessagesAsync(string groupId, string beforeMessageId = null)
         {
             var path = "groups/" + Uri.EscapeDataString(groupId) + "/messages?limit=100";
             if (!string.IsNullOrWhiteSpace(beforeMessageId)) path += "&before_id=" + Uri.EscapeDataString(beforeMessageId);
-            var response = await GetAsync(path);
-            var messages = new List<ChatMessage>();
-            foreach (var item in response.ReadObject("response").ReadArray("messages"))
-            {
-                messages.Add(JsonReader.ReadMessage(item.GetObject()));
-            }
-            return messages;
+            return ReadMessages((await GetAsync(path)).ReadObject("response"), "messages");
         }
 
         public async Task<IReadOnlyList<ChatMessage>> GetDirectMessagesAsync(string otherUserId, string beforeMessageId = null)
@@ -60,27 +79,28 @@ namespace Group10
             var path = "direct_messages?other_user_id=" + Uri.EscapeDataString(otherUserId);
             if (!string.IsNullOrWhiteSpace(beforeMessageId)) path += "&before_id=" + Uri.EscapeDataString(beforeMessageId);
             var response = await GetAsync(path);
-            var payload = response.ReadObject("response") ?? response;
-            var messages = new List<ChatMessage>();
-            foreach (var item in payload.ReadArray("direct_messages"))
-            {
-                messages.Add(JsonReader.ReadMessage(item.GetObject()));
-            }
-            return messages;
+            return ReadMessages(response.ReadObject("response") ?? response, "direct_messages");
         }
 
-        public async Task SendMessageAsync(string groupId, string text)
+        public Task SendMessageAsync(string groupId, string text)
         {
             var message = new JsonObject
             {
                 ["source_guid"] = JsonValue.CreateStringValue(Guid.NewGuid().ToString()),
                 ["text"] = JsonValue.CreateStringValue(text)
             };
-            var body = new JsonObject { ["message"] = message };
-            var response = await client.PostAsync(
-                BaseAddress + "groups/" + Uri.EscapeDataString(groupId) + "/messages",
-                new StringContent(body.Stringify(), Encoding.UTF8, "application/json"));
-            response.EnsureSuccessStatusCode();
+            return PostAsync("groups/" + Uri.EscapeDataString(groupId) + "/messages", new JsonObject { ["message"] = message });
+        }
+
+        public Task SendDirectMessageAsync(string recipientId, string text)
+        {
+            var directMessage = new JsonObject
+            {
+                ["source_guid"] = JsonValue.CreateStringValue(Guid.NewGuid().ToString()),
+                ["recipient_id"] = JsonValue.CreateStringValue(recipientId),
+                ["text"] = JsonValue.CreateStringValue(text)
+            };
+            return PostAsync("direct_messages", new JsonObject { ["direct_message"] = directMessage });
         }
 
         public async Task<ChatGroup> CreateGroupAsync(string name, string description, bool createShareLink)
@@ -91,45 +111,16 @@ namespace Group10
                 ["description"] = JsonValue.CreateStringValue(description),
                 ["share"] = JsonValue.CreateBooleanValue(createShareLink)
             };
-            var response = await client.PostAsync(
-                BaseAddress + "groups",
-                new StringContent(body.Stringify(), Encoding.UTF8, "application/json"));
-            response.EnsureSuccessStatusCode();
-            var payload = JsonObject.Parse(await response.Content.ReadAsStringAsync());
-            var group = payload.ReadObject("response") ?? payload;
-            return new ChatGroup
-            {
-                Id = group.ReadString("id"),
-                Name = group.ReadString("name", name),
-                Description = group.ReadString("description", string.Empty),
-                ImageUrl = group.ReadString("image_url")
-            };
+            var payload = await PostAsync("groups", body);
+            return JsonReader.ReadGroup(payload.ReadObject("response") ?? new JsonObject());
         }
 
-        public async Task SendDirectMessageAsync(string recipientId, string text)
+        public Task LikeMessageAsync(string conversationId, string messageId)
         {
-            var directMessage = new JsonObject
-            {
-                ["source_guid"] = JsonValue.CreateStringValue(Guid.NewGuid().ToString()),
-                ["recipient_id"] = JsonValue.CreateStringValue(recipientId),
-                ["text"] = JsonValue.CreateStringValue(text)
-            };
-            var body = new JsonObject { ["direct_message"] = directMessage };
-            var response = await client.PostAsync(
-                BaseAddress + "direct_messages",
-                new StringContent(body.Stringify(), Encoding.UTF8, "application/json"));
-            response.EnsureSuccessStatusCode();
+            return PostAsync("messages/" + Uri.EscapeDataString(conversationId) + "/" + Uri.EscapeDataString(messageId) + "/like", null);
         }
 
-        public async Task LikeMessageAsync(string conversationId, string messageId)
-        {
-            var response = await client.PostAsync(
-                BaseAddress + "messages/" + Uri.EscapeDataString(conversationId) + "/" + Uri.EscapeDataString(messageId) + "/like",
-                new StringContent(string.Empty));
-            response.EnsureSuccessStatusCode();
-        }
-
-        public async Task AddMemberByPhoneAsync(string groupId, string nickname, string phoneNumber)
+        public Task AddMemberByPhoneAsync(string groupId, string nickname, string phoneNumber)
         {
             var member = new JsonObject
             {
@@ -139,19 +130,51 @@ namespace Group10
             };
             var members = new JsonArray();
             members.Add(member);
-            var body = new JsonObject { ["members"] = members };
-            var response = await client.PostAsync(
-                BaseAddress + "groups/" + Uri.EscapeDataString(groupId) + "/members/add",
-                new StringContent(body.Stringify(), Encoding.UTF8, "application/json"));
-            response.EnsureSuccessStatusCode();
+            return PostAsync("groups/" + Uri.EscapeDataString(groupId) + "/members/add", new JsonObject { ["members"] = members });
         }
 
+        private static IReadOnlyList<ChatMessage> ReadMessages(JsonObject payload, string arrayName)
+        {
+            return payload.ReadArray(arrayName)
+                .Where(item => item.ValueType == JsonValueType.Object)
+                .Select(item => JsonReader.ReadMessage(item.GetObject()))
+                .ToList();
+        }
 
+        // Returns null for 304 Not Modified, which GroupMe uses when a page has no messages.
         private async Task<JsonObject> GetAsync(string path)
         {
-            var response = await client.GetAsync(BaseAddress + path);
-            response.EnsureSuccessStatusCode();
-            return JsonObject.Parse(await response.Content.ReadAsStringAsync());
+            using (var response = await client.GetAsync(BaseAddress + path))
+            {
+                return await ReadResponseAsync(response);
+            }
+        }
+
+        private async Task<JsonObject> PostAsync(string path, JsonObject body)
+        {
+            var content = body == null
+                ? new StringContent(string.Empty)
+                : new StringContent(body.Stringify(), Encoding.UTF8, "application/json");
+            using (var response = await client.PostAsync(BaseAddress + path, content))
+            {
+                return await ReadResponseAsync(response);
+            }
+        }
+
+        private static async Task<JsonObject> ReadResponseAsync(HttpResponseMessage response)
+        {
+            if (response.StatusCode == HttpStatusCode.NotModified) return null;
+            var text = response.Content == null ? string.Empty : await response.Content.ReadAsStringAsync();
+            JsonObject payload;
+            if (!JsonObject.TryParse(text, out payload)) payload = null;
+            if (response.IsSuccessStatusCode) return payload ?? new JsonObject();
+
+            var errors = payload.ReadObject("meta").ReadArray("errors")
+                .Where(item => item.ValueType == JsonValueType.String)
+                .Select(item => item.GetString())
+                .ToList();
+            var message = errors.Count > 0 ? string.Join(" ", errors) : "GroupMe returned " + (int)response.StatusCode + " " + response.ReasonPhrase + ".";
+            throw new GroupMeApiException(response.StatusCode, message);
         }
     }
 }
