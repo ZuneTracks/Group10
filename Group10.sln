@@ -1,20 +1,39 @@
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio 15
-VisualStudioVersion = 15.0.37530.8
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.37906.3
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Group10", "Group10\Group10.csproj", "{2F836A5A-413A-469F-82EE-A0387C6FC9DD}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|ARM = Debug|ARM
+		Debug|x64 = Debug|x64
 		Release|ARM = Release|ARM
+		Release|x64 = Release|x64
+		Store|ARM = Store|ARM
+		Store|x64 = Store|x64
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
 		{2F836A5A-413A-469F-82EE-A0387C6FC9DD}.Debug|ARM.ActiveCfg = Debug|ARM
 		{2F836A5A-413A-469F-82EE-A0387C6FC9DD}.Debug|ARM.Build.0 = Debug|ARM
 		{2F836A5A-413A-469F-82EE-A0387C6FC9DD}.Debug|ARM.Deploy.0 = Debug|ARM
+		{2F836A5A-413A-469F-82EE-A0387C6FC9DD}.Debug|x64.ActiveCfg = Debug|x64
+		{2F836A5A-413A-469F-82EE-A0387C6FC9DD}.Debug|x64.Build.0 = Debug|x64
+		{2F836A5A-413A-469F-82EE-A0387C6FC9DD}.Debug|x64.Deploy.0 = Debug|x64
 		{2F836A5A-413A-469F-82EE-A0387C6FC9DD}.Release|ARM.ActiveCfg = Release|ARM
 		{2F836A5A-413A-469F-82EE-A0387C6FC9DD}.Release|ARM.Build.0 = Release|ARM
 		{2F836A5A-413A-469F-82EE-A0387C6FC9DD}.Release|ARM.Deploy.0 = Release|ARM
+		{2F836A5A-413A-469F-82EE-A0387C6FC9DD}.Release|x64.ActiveCfg = Release|x64
+		{2F836A5A-413A-469F-82EE-A0387C6FC9DD}.Release|x64.Build.0 = Release|x64
+		{2F836A5A-413A-469F-82EE-A0387C6FC9DD}.Release|x64.Deploy.0 = Release|x64
+		{2F836A5A-413A-469F-82EE-A0387C6FC9DD}.Store|ARM.ActiveCfg = Store|ARM
+		{2F836A5A-413A-469F-82EE-A0387C6FC9DD}.Store|ARM.Build.0 = Store|ARM
+		{2F836A5A-413A-469F-82EE-A0387C6FC9DD}.Store|ARM.Deploy.0 = Store|ARM
+		{2F836A5A-413A-469F-82EE-A0387C6FC9DD}.Store|x64.ActiveCfg = Store|x64
+		{2F836A5A-413A-469F-82EE-A0387C6FC9DD}.Store|x64.Build.0 = Store|x64
+		{2F836A5A-413A-469F-82EE-A0387C6FC9DD}.Store|x64.Deploy.0 = Store|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
 	EndGlobalSection
 EndGlobal
