@@ -1,7 +1,7 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.InteropServices;
 using Windows.Security.Credentials;
-using Windows.Storage;
 
 namespace Group10
 {
@@ -14,13 +14,14 @@ namespace Group10
         {
             try
             {
-                var credential = vault.FindAllByResource(TokenResource).FirstOrDefault();
+                var credential = FindTokens().FirstOrDefault();
                 if (credential == null) return null;
                 credential.RetrievePassword();
                 return credential.Password;
             }
-            catch (COMException)
+            catch (Exception exception)
             {
+                Diagnostics.Error("The saved sign-in could not be read.", exception);
                 return null;
             }
         }
@@ -35,14 +36,22 @@ namespace Group10
         {
             try
             {
-                foreach (var credential in vault.FindAllByResource(TokenResource))
+                foreach (var credential in FindTokens())
                 {
                     vault.Remove(credential);
                 }
             }
-            catch (COMException)
+            catch (Exception exception)
             {
+                Diagnostics.Error("The saved sign-in could not be removed.", exception);
             }
+        }
+
+        // FindAllByResource throws "Element not found" when the vault is empty, and under
+        // .NET Native that surfaces as System.Exception rather than COMException.
+        private IEnumerable<PasswordCredential> FindTokens()
+        {
+            return vault.RetrieveAll().Where(c => c.Resource == TokenResource).ToList();
         }
     }
 }

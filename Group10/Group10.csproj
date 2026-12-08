@@ -179,6 +179,7 @@
       <SubType>Designer</SubType>
     </ApplicationDefinition>
     <Page Include="MainPage.xaml">
+    <Content Include="Properties\Default.rd.xml" />
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
