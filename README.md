@@ -9,3 +9,7 @@ A native UWP client for the GroupMe service on Windows 10 Mobile, targeting buil
 3. Enter the app's Client ID, then select **Sign in**.
 
 Access tokens are saved in the Windows Password Vault and are sent to GroupMe only in the `X-Access-Token` request header.
+
+## Privacy
+
+See the [Group10 Privacy Policy](PRIVACY.md). An HTML copy for GitHub Pages is in [docs/privacy.html](docs/privacy.html).
