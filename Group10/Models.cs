@@ -78,6 +78,8 @@ namespace Group10
         public string DirectUserId { get; set; }
         public string CreatorUserId { get; set; }
         public string ShareUrl { get; set; }
+        public string LastMessageId { get; set; }
+        public string LastSenderId { get; set; }
         public List<GroupMember> Members { get; set; } = new List<GroupMember>();
         public bool IsDirect { get { return !string.IsNullOrWhiteSpace(DirectUserId); } }
 

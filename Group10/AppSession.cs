@@ -19,6 +19,7 @@ namespace Group10
         public static GroupMeUser CurrentUser { get; set; }
         public static PendingMainAction PendingAction { get; set; }
         public static ChatGroup PendingConversation { get; set; }
+        public static string PendingConversationId { get; set; }
 
         public static void Remember(string userId, string name, string imageUrl)
         {
@@ -41,6 +42,7 @@ namespace Group10
             CurrentUser = null;
             PendingAction = PendingMainAction.None;
             PendingConversation = null;
+            PendingConversationId = null;
             knownUsers.Clear();
         }
     }

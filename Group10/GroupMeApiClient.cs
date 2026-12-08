@@ -131,6 +131,12 @@ namespace Group10
             return ReadMessages((await GetAsync(path)).ReadObject("response"), "messages");
         }
 
+        public async Task<IReadOnlyList<ChatMessage>> GetMessagesAfterAsync(string groupId, string afterMessageId)
+        {
+            var path = "groups/" + Uri.EscapeDataString(groupId) + "/messages?limit=20&after_id=" + Uri.EscapeDataString(afterMessageId);
+            return ReadMessages((await GetAsync(path)).ReadObject("response"), "messages");
+        }
+
         public async Task<IReadOnlyList<ChatMessage>> GetDirectMessagesAsync(string otherUserId, string beforeMessageId = null)
         {
             var path = "direct_messages?other_user_id=" + Uri.EscapeDataString(otherUserId);
@@ -139,7 +145,7 @@ namespace Group10
             return ReadMessages(response.ReadObject("response") ?? response, "direct_messages");
         }
 
-        public Task SendMessageAsync(string groupId, string text, string imageUrl = null)
+        public async Task<ChatMessage> SendMessageAsync(string groupId, string text, string imageUrl = null)
         {
             var message = new JsonObject
             {
@@ -147,10 +153,11 @@ namespace Group10
                 ["text"] = JsonValue.CreateStringValue(text ?? string.Empty),
                 ["attachments"] = ImageAttachments(imageUrl)
             };
-            return PostAsync("groups/" + Uri.EscapeDataString(groupId) + "/messages", new JsonObject { ["message"] = message });
+            var payload = await PostAsync("groups/" + Uri.EscapeDataString(groupId) + "/messages", new JsonObject { ["message"] = message });
+            return ReadSentMessage(payload, "message");
         }
 
-        public Task SendDirectMessageAsync(string recipientId, string text, string imageUrl = null)
+        public async Task<ChatMessage> SendDirectMessageAsync(string recipientId, string text, string imageUrl = null)
         {
             var directMessage = new JsonObject
             {
@@ -159,7 +166,14 @@ namespace Group10
                 ["text"] = JsonValue.CreateStringValue(text ?? string.Empty),
                 ["attachments"] = ImageAttachments(imageUrl)
             };
-            return PostAsync("direct_messages", new JsonObject { ["direct_message"] = directMessage });
+            var payload = await PostAsync("direct_messages", new JsonObject { ["direct_message"] = directMessage });
+            return ReadSentMessage(payload, "direct_message");
+        }
+
+        private static ChatMessage ReadSentMessage(JsonObject payload, string name)
+        {
+            var message = payload.ReadObject("response").ReadObject(name);
+            return message == null ? null : JsonReader.ReadMessage(message);
         }
 
         public async Task<ChatGroup> CreateGroupAsync(string name, string description, bool createShareLink)

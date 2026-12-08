@@ -30,6 +30,7 @@ namespace Group10
                 case AppThemeChoice.Dark: ThemeDarkOption.IsChecked = true; break;
                 default: ThemeSystemOption.IsChecked = true; break;
             }
+            BackgroundCheckToggle.IsOn = BackgroundSync.IsEnabled;
             var version = Package.Current.Id.Version;
             AboutBuildText.Text = string.Format("Build {0}.{1}.{2}.{3}", version.Major, version.Minor, version.Build, version.Revision);
         }
@@ -183,6 +184,13 @@ namespace Group10
                 Diagnostics.Error("User could not be unblocked.", exception);
                 StatusText.Text = "User could not be unblocked.";
             }
+        }
+
+        private async void BackgroundCheckToggle_Toggled(object sender, RoutedEventArgs e)
+        {
+            if (BackgroundCheckToggle.IsOn == BackgroundSync.IsEnabled) return;
+            BackgroundSync.IsEnabled = BackgroundCheckToggle.IsOn;
+            await BackgroundSync.UpdateRegistrationAsync();
         }
 
         private void ThemeOption_Checked(object sender, RoutedEventArgs e)

@@ -26,6 +26,8 @@ namespace Group10
         private bool isNarrow;
         private bool showingConversation;
         private StorageFile pendingPhoto;
+        private readonly DispatcherTimer conversationRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+        private bool refreshingConversation;
 
         public MainPage()
         {
@@ -33,6 +35,8 @@ namespace Group10
             GroupsList.ItemsSource = groups;
             MessagesList.ItemsSource = messages;
             DataTransferManager.GetForCurrentView().DataRequested += DiagnosticsShare_DataRequested;
+            conversationRefreshTimer.Tick += async (sender, args) => await RefreshOpenConversationAsync();
+            Application.Current.Resuming += App_Resuming;
             Loaded += async (sender, args) =>
             {
                 if (initialized) return;
@@ -73,6 +77,17 @@ namespace Group10
                     break;
             }
 
+            if (conversation != null) OpenConversation(conversation);
+            else OpenPendingConversation();
+        }
+
+        // Opens the chat from a tapped notification once the chat list is available.
+        public void OpenPendingConversation()
+        {
+            var id = AppSession.PendingConversationId;
+            if (id == null || api == null || groups.Count == 0) return;
+            AppSession.PendingConversationId = null;
+            var conversation = groups.FirstOrDefault(item => item.Id == id);
             if (conversation != null) OpenConversation(conversation);
         }
 
@@ -163,7 +178,11 @@ namespace Group10
                 SetStatus("Signed in as " + user.Name + ".");
                 push = new PushClient(token);
                 push.MessageReceived += Push_MessageReceived;
+                push.Connected += Push_Connected;
                 _ = push.StartAsync(user.Id);
+                BackgroundSync.RememberUser(user.Id);
+                await BackgroundSync.UpdateRegistrationAsync();
+                OpenPendingConversation();
             }
             catch (Exception exception)
             {
@@ -195,6 +214,7 @@ namespace Group10
             {
                 groups.Add(conversation);
             }
+            BackgroundSync.MarkSeen(groups);
             Diagnostics.Info("Loaded " + loadedGroups.Count + " groups and " + loadedChats.Count + " direct chats");
         }
 
@@ -263,6 +283,7 @@ namespace Group10
         {
             var group = GroupsList.SelectedItem as ChatGroup;
             if (group == null || api == null) return;
+            BackgroundSync.ClearToasts(group);
             ConversationTitle.Text = group.Name;
             ConversationInitials.Text = group.Initials;
             ConversationAvatar.ImageSource = group.Avatar;
@@ -276,12 +297,13 @@ namespace Group10
                 var loadedMessages = group.IsDirect
                     ? await api.GetDirectMessagesAsync(group.DirectUserId)
                     : await api.GetMessagesAsync(group.Id);
+                if (GroupsList.SelectedItem != group) return;
                 foreach (var message in loadedMessages.Reverse())
                 {
-                    message.ApplyCurrentUser(currentUserId);
                     AppSession.Remember(message.SenderId, message.SenderName, message.AvatarUrl);
-                    messages.Add(message);
+                    AddMessage(message);
                 }
+                conversationRefreshTimer.Start();
                 Diagnostics.Info("Loaded " + loadedMessages.Count + " messages");
                 SetStatus(loadedMessages.Count == 0 ? "No messages yet." : string.Empty);
                 if (messages.Count > 0) MessagesList.ScrollIntoView(messages[messages.Count - 1]);
@@ -310,15 +332,19 @@ namespace Group10
                     imageUrl = await UploadPhotoAsync(photo);
                 }
 
-                if (group.IsDirect)
+                var sent = group.IsDirect
+                    ? await api.SendDirectMessageAsync(group.DirectUserId, text, imageUrl)
+                    : await api.SendMessageAsync(group.Id, text, imageUrl);
+                MessageBox.Text = string.Empty;
+                if (sent != null)
                 {
-                    await api.SendDirectMessageAsync(group.DirectUserId, text, imageUrl);
+                    UpdateConversationPreview(group, sent);
+                    if (GroupsList.SelectedItem == group && AddMessage(sent)) MessagesList.ScrollIntoView(sent);
                 }
                 else
                 {
-                    await api.SendMessageAsync(group.Id, text, imageUrl);
+                    await RefreshOpenConversationAsync();
                 }
-                MessageBox.Text = string.Empty;
                 ClearPendingPhoto();
                 SetStatus(string.Empty);
             }
@@ -470,9 +496,11 @@ namespace Group10
 
         private void SignOut()
         {
+            conversationRefreshTimer.Stop();
             if (push != null) push.Dispose();
             push = null;
             tokenStore.ClearToken();
+            BackgroundSync.Reset();
             api = null;
             currentUserId = null;
             AppSession.Clear();
@@ -508,21 +536,85 @@ namespace Group10
                     groups.Insert(0, conversation);
                 }
 
-                if (conversation != null)
-                {
-                    conversation.Preview = (isDirect ? string.Empty : message.SenderName + ": ") + message.Text;
-                    conversation.LastActivity = DateTimeOffset.Now;
-                    var index = groups.IndexOf(conversation);
-                    if (index > 0 && conversation != selected) groups.Move(index, 0);
-                }
+                if (conversation != null) UpdateConversationPreview(conversation, message);
 
-                if (selected != null && selected == conversation && !messages.Any(item => item.Id == message.Id))
+                if (selected != null && selected == conversation && AddMessage(message))
                 {
-                    message.ApplyCurrentUser(currentUserId);
-                    messages.Add(message);
                     MessagesList.ScrollIntoView(message);
                 }
             });
+        }
+
+        private async void Push_Connected(object sender, EventArgs e)
+        {
+            // Catch up on anything sent while live updates were disconnected.
+            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, async () => await RefreshOpenConversationAsync());
+        }
+
+        private async void App_Resuming(object sender, object e)
+        {
+            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, async () =>
+            {
+                if (api == null) return;
+                try
+                {
+                    await LoadConversationsAsync();
+                }
+                catch (Exception exception)
+                {
+                    Diagnostics.Error("Chats could not be refreshed.", exception);
+                }
+                await RefreshOpenConversationAsync();
+            });
+        }
+
+        private void UpdateConversationPreview(ChatGroup conversation, ChatMessage message)
+        {
+            var isDirect = string.IsNullOrWhiteSpace(message.GroupId);
+            conversation.Preview = (isDirect ? string.Empty : message.SenderName + ": ") + message.Text;
+            conversation.LastActivity = DateTimeOffset.Now;
+            var index = groups.IndexOf(conversation);
+            if (index > 0 && conversation != GroupsList.SelectedItem) groups.Move(index, 0);
+        }
+
+        // Inserts in time order and ignores messages already shown, so sends, push and refreshes can overlap.
+        private bool AddMessage(ChatMessage message)
+        {
+            if (string.IsNullOrEmpty(message.Id) || messages.Any(item => item.Id == message.Id)) return false;
+            message.ApplyCurrentUser(currentUserId);
+            var index = messages.Count;
+            while (index > 0 && messages[index - 1].CreatedAt > message.CreatedAt) index--;
+            messages.Insert(index, message);
+            if (index == messages.Count - 1) BackgroundSync.MarkSeen(GroupsList.SelectedItem as ChatGroup, message.Id);
+            return true;
+        }
+
+        private async Task RefreshOpenConversationAsync()
+        {
+            var conversation = GroupsList.SelectedItem as ChatGroup;
+            if (conversation == null || api == null || refreshingConversation) return;
+            refreshingConversation = true;
+            try
+            {
+                var latest = conversation.IsDirect
+                    ? await api.GetDirectMessagesAsync(conversation.DirectUserId)
+                    : await api.GetMessagesAsync(conversation.Id);
+                if (GroupsList.SelectedItem != conversation) return;
+                ChatMessage newest = null;
+                foreach (var message in latest.Reverse())
+                {
+                    if (AddMessage(message)) newest = message;
+                }
+                if (newest != null && messages.Count > 0 && messages[messages.Count - 1] == newest) MessagesList.ScrollIntoView(newest);
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Info("Conversation refresh failed (" + exception.GetType().Name + ")");
+            }
+            finally
+            {
+                refreshingConversation = false;
+            }
         }
 
         private void NewDirectMessageButton_Click(object sender, RoutedEventArgs e)

@@ -173,6 +173,7 @@
     <Compile Include="PushClient.cs" />
     <Compile Include="ThemeService.cs" />
     <Compile Include="TokenStore.cs" />
+    <Compile Include="BackgroundSync.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <ApplicationDefinition Include="App.xaml">
       <Generator>MSBuild:Compile</Generator>

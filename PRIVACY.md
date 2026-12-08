@@ -28,11 +28,14 @@ Group10 stores the following data in its private app storage:
 
 - The GroupMe access token in Windows PasswordVault.
 - The selected light or dark theme.
+- Your GroupMe user ID and the ID of the latest message in each chat, used by the background message check to recognize new messages.
 - A local diagnostics log of app errors and events. It may include group and user IDs, the app version, the Windows build, and the device manufacturer and model. It does not contain message text, passwords, or access tokens.
 
 Messages, group details, and images are loaded from GroupMe as needed and are not saved by Group10.
 
-Signing out removes the stored access token and the session data held in memory. The diagnostics log can be cleared from **Diagnostics & crash reports**. Uninstalling Group10 removes all of its local data. Messages, photos, and profile changes sent to GroupMe remain subject to the user's GroupMe account and the Microsoft Privacy Statement.
+Background message checks: when enabled in Profile & settings (on by default), Windows runs Group10 about every 15 minutes while it is closed. Group10 asks GroupMe for the chat list and any new messages, and shows new messages from other people as Windows notifications on the device. This goes directly between the device and GroupMe, with no Group10 server involved. Notification text stays in the Windows notification center until it is dismissed, the chat is opened, or the user signs out.
+
+Signing out removes the stored access token, the background check data and Group10's notifications, and the session data held in memory. The diagnostics log can be cleared from **Diagnostics & crash reports**. Uninstalling Group10 removes all of its local data. Messages, photos, and profile changes sent to GroupMe remain subject to the user's GroupMe account and the Microsoft Privacy Statement.
 
 ## Information sent to third parties
 

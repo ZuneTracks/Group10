@@ -81,6 +81,10 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
+                <TextBlock Text="NOTIFICATIONS" Style="{StaticResource SettingsHeaderStyle}" />
+                <ToggleSwitch x:Name="BackgroundCheckToggle" Header="Check for new messages every 15 minutes" Toggled="BackgroundCheckToggle_Toggled" />
+                <TextBlock Text="GroupMe doesn't offer push notifications to other apps, so Group10 checks for new messages in the background instead. Windows decides exactly when the check runs, so notifications can be delayed by 15 minutes or more, and it uses some extra battery and data." Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="13" TextWrapping="WrapWholeWords" Margin="0,0,0,8" />
+
                 <TextBlock Text="APPEARANCE" Style="{StaticResource SettingsHeaderStyle}" />
                 <RadioButton x:Name="ThemeSystemOption" GroupName="Theme" Content="Use phone setting" Tag="System" Checked="ThemeOption_Checked" />
                 <RadioButton x:Name="ThemeLightOption" GroupName="Theme" Content="Light" Tag="Light" Checked="ThemeOption_Checked" />

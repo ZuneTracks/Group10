@@ -129,6 +129,7 @@ namespace Group10
             var messages = value.ReadObject("messages");
             var preview = messages.ReadObject("preview");
             group.LastActivity = DateTimeOffset.FromUnixTimeSeconds((long)messages.ReadNumber("last_message_created_at", value.ReadNumber("updated_at")));
+            group.LastMessageId = messages.ReadString("last_message_id");
             if (preview != null) group.Preview = DescribePreview(preview.ReadString("nickname"), preview.ReadString("text"), preview.ReadArray("attachments"));
             return group;
         }
@@ -147,7 +148,12 @@ namespace Group10
                 ImageUrl = otherUser.ReadString("avatar_url"),
                 LastActivity = DateTimeOffset.FromUnixTimeSeconds((long)value.ReadNumber("updated_at"))
             };
-            if (lastMessage != null) chat.Preview = DescribePreview(null, lastMessage.ReadString("text"), lastMessage.ReadArray("attachments"));
+            if (lastMessage != null)
+            {
+                chat.Preview = DescribePreview(null, lastMessage.ReadString("text"), lastMessage.ReadArray("attachments"));
+                chat.LastMessageId = lastMessage.ReadString("id");
+                chat.LastSenderId = lastMessage.ReadString("sender_id");
+            }
             return chat;
         }
 
