@@ -24,6 +24,12 @@ namespace Group10
             BlockedList.ItemsSource = blocked;
             foreach (var hours in SmsDurations) SmsDurationBox.Items.Add(hours == 1 ? "1 hour" : hours + " hours");
             SmsDurationBox.SelectedIndex = SmsDurations.Length - 1;
+            switch (ThemeService.Current)
+            {
+                case AppThemeChoice.Light: ThemeLightOption.IsChecked = true; break;
+                case AppThemeChoice.Dark: ThemeDarkOption.IsChecked = true; break;
+                default: ThemeSystemOption.IsChecked = true; break;
+            }
             var version = Package.Current.Id.Version;
             VersionText.Text = "Group10 " + version.Major + "." + version.Minor + "." + version.Build + " - unofficial GroupMe client";
         }
@@ -177,6 +183,13 @@ namespace Group10
                 Diagnostics.Error("User could not be unblocked.", exception);
                 StatusText.Text = "User could not be unblocked.";
             }
+        }
+
+        private void ThemeOption_Checked(object sender, RoutedEventArgs e)
+        {
+            AppThemeChoice choice;
+            var tag = (sender as FrameworkElement)?.Tag as string;
+            if (Enum.TryParse(tag, out choice) && choice != ThemeService.Current) ThemeService.Save(choice);
         }
 
         private void DiagnosticsButton_Click(object sender, RoutedEventArgs e)

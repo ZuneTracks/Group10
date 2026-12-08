@@ -74,6 +74,7 @@
     <Compile Include="Models.cs" />
     <Compile Include="ProfilePage.xaml.cs"><DependentUpon>ProfilePage.xaml</DependentUpon></Compile>
     <Compile Include="PushClient.cs" />
+    <Compile Include="ThemeService.cs" />
     <Compile Include="TokenStore.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <ApplicationDefinition Include="App.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></ApplicationDefinition>
@@ -81,4 +82,9 @@
     <Page Include="ProfilePage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
   </ItemGroup>
   <Import Project="$(MSBuildExtensionsPath32)\Microsoft\WindowsXaml\v$(VisualStudioVersion)\Microsoft.Windows.UI.Xaml.CSharp.targets" />
+  <ItemGroup>
+    <SDKReference Include="WindowsMobile, Version=10.0.15063.0">
+      <Name>Windows Mobile Extensions for the UWP</Name>
+    </SDKReference>
+  </ItemGroup>
 </Project>

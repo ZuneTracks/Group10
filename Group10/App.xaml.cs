@@ -29,6 +29,8 @@ namespace Group10
                 rootFrame.Navigate(typeof(MainPage), e.Arguments);
             }
 
+            ThemeService.Apply();
+            ThemeService.ApplyTitleBar();
             Window.Current.Activate();
         }
 

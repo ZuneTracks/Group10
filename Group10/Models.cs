@@ -188,14 +188,8 @@ namespace Group10
         public Visibility SenderVisibility { get { return IsSystem ? Visibility.Collapsed : Visibility.Visible; } }
         public string LocationText { get { return "\uD83D\uDCCD " + (string.IsNullOrWhiteSpace(LocationName) ? "Shared location" : LocationName); } }
         public HorizontalAlignment BubbleAlignment { get { return IsSystem ? HorizontalAlignment.Center : HorizontalAlignment.Left; } }
-        public Brush BubbleBrush
-        {
-            get
-            {
-                if (IsSystem) return new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
-                return new SolidColorBrush(IsMine ? Color.FromArgb(255, 0xDC, 0xEE, 0xFA) : Colors.White);
-            }
-        }
+        public Visibility MyBubbleVisibility { get { return !IsSystem && IsMine ? Visibility.Visible : Visibility.Collapsed; } }
+        public Visibility OtherBubbleVisibility { get { return !IsSystem && !IsMine ? Visibility.Visible : Visibility.Collapsed; } }
 
         public int LikeCount
         {
