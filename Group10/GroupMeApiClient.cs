@@ -20,22 +20,22 @@ namespace Group10
         public async Task<GroupMeUser> GetCurrentUserAsync()
         {
             var response = await GetAsync("users/me");
-            var user = response.GetNamedObject("response");
-            return new GroupMeUser { Id = user.GetNamedString("id"), Name = user.GetNamedString("name") };
+            var user = response.ReadObject("response");
+            return new GroupMeUser { Id = user.ReadString("id"), Name = user.ReadString("name", "GroupMe user") };
         }
 
         public async Task<IReadOnlyList<ChatGroup>> GetGroupsAsync()
         {
             var response = await GetAsync("groups");
             var groups = new List<ChatGroup>();
-            foreach (var item in response.GetNamedArray("response"))
+            foreach (var item in response.ReadArray("response"))
             {
                 var value = item.GetObject();
                 groups.Add(new ChatGroup
                 {
-                    Id = value.GetNamedString("id"),
-                    Name = value.GetNamedString("name"),
-                    Description = value.GetNamedString("description", string.Empty)
+                    Id = value.ReadString("id"),
+                    Name = value.ReadString("name", "Untitled group"),
+                    Description = value.ReadString("description", string.Empty)
                 });
             }
             return groups;
@@ -47,9 +47,9 @@ namespace Group10
             if (!string.IsNullOrWhiteSpace(beforeMessageId)) path += "&before_id=" + Uri.EscapeDataString(beforeMessageId);
             var response = await GetAsync(path);
             var messages = new List<ChatMessage>();
-            foreach (var item in response.GetNamedObject("response").GetNamedArray("messages"))
+            foreach (var item in response.ReadObject("response").ReadArray("messages"))
             {
-                messages.Add(CreateMessage(item.GetObject()));
+                messages.Add(JsonReader.ReadMessage(item.GetObject()));
             }
             return messages;
         }
@@ -59,11 +59,11 @@ namespace Group10
             var path = "direct_messages?other_user_id=" + Uri.EscapeDataString(otherUserId);
             if (!string.IsNullOrWhiteSpace(beforeMessageId)) path += "&before_id=" + Uri.EscapeDataString(beforeMessageId);
             var response = await GetAsync(path);
-            var payload = response.GetNamedObject("response", response);
+            var payload = response.ReadObject("response") ?? response;
             var messages = new List<ChatMessage>();
-            foreach (var item in payload.GetNamedArray("direct_messages"))
+            foreach (var item in payload.ReadArray("direct_messages"))
             {
-                messages.Add(CreateMessage(item.GetObject()));
+                messages.Add(JsonReader.ReadMessage(item.GetObject()));
             }
             return messages;
         }
@@ -95,12 +95,12 @@ namespace Group10
                 new StringContent(body.Stringify(), Encoding.UTF8, "application/json"));
             response.EnsureSuccessStatusCode();
             var payload = JsonObject.Parse(await response.Content.ReadAsStringAsync());
-            var group = payload.GetNamedObject("response", payload);
+            var group = payload.ReadObject("response") ?? payload;
             return new ChatGroup
             {
-                Id = group.GetNamedString("id"),
-                Name = group.GetNamedString("name"),
-                Description = group.GetNamedString("description", string.Empty)
+                Id = group.ReadString("id"),
+                Name = group.ReadString("name", name),
+                Description = group.ReadString("description", string.Empty)
             };
         }
 
@@ -144,19 +144,6 @@ namespace Group10
             response.EnsureSuccessStatusCode();
         }
 
-        private static ChatMessage CreateMessage(JsonObject value)
-        {
-            return new ChatMessage
-            {
-                Id = value.GetNamedString("id"),
-                GroupId = value.GetNamedString("group_id", string.Empty),
-                SenderId = value.GetNamedString("user_id", string.Empty),
-                RecipientId = value.GetNamedString("recipient_id", string.Empty),
-                SenderName = value.GetNamedString("name", "Unknown"),
-                Text = value.GetNamedString("text", string.Empty),
-                CreatedAt = DateTimeOffset.FromUnixTimeSeconds((long)value.GetNamedNumber("created_at", 0))
-            };
-        }
 
         private async Task<JsonObject> GetAsync(string path)
         {

@@ -35,7 +35,7 @@ namespace Group10
                 ["id"] = JsonValue.CreateStringValue(NextId())
             }, cancellation.Token);
 
-            clientId = handshake.GetArray()[0].GetObject().GetNamedString("clientId");
+            clientId = handshake.GetArray()[0].GetObject().ReadString("clientId");
             await SendAsync(new JsonObject
             {
                 ["channel"] = JsonValue.CreateStringValue("/meta/subscribe"),
@@ -62,20 +62,13 @@ namespace Group10
 
                 foreach (var item in events.GetArray())
                 {
+                    if (item.ValueType != JsonValueType.Object) continue;
                     var pushEvent = item.GetObject();
-                    var data = pushEvent.GetNamedObject("data", null);
-                    if (data == null || data.GetNamedString("type", string.Empty) != "line.create") continue;
-                    var subject = data.GetNamedObject("subject");
-                    MessageReceived?.Invoke(this, new ChatMessage
-                    {
-                        Id = subject.GetNamedString("id"),
-                        GroupId = subject.GetNamedString("group_id", string.Empty),
-                        SenderId = subject.GetNamedString("user_id", string.Empty),
-                        RecipientId = subject.GetNamedString("recipient_id", string.Empty),
-                        SenderName = subject.GetNamedString("name", "Unknown"),
-                        Text = subject.GetNamedString("text", string.Empty),
-                        CreatedAt = DateTimeOffset.FromUnixTimeSeconds((long)subject.GetNamedNumber("created_at", 0))
-                    });
+                    var data = pushEvent.ReadObject("data");
+                    if (data == null || data.ReadString("type", string.Empty) != "line.create") continue;
+                    var subject = data.ReadObject("subject");
+                    if (subject == null) continue;
+                    MessageReceived?.Invoke(this, JsonReader.ReadMessage(subject));
                 }
             }
         }

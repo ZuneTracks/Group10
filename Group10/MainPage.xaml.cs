@@ -1,7 +1,6 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
-using System.Net.Http;
 using System.Threading.Tasks;
 using Windows.ApplicationModel.Contacts;
 using Windows.ApplicationModel.DataTransfer;
@@ -95,8 +94,9 @@ namespace Group10
                 push.MessageReceived += Push_MessageReceived;
                 _ = push.StartAsync(user.Id);
             }
-            catch (HttpRequestException)
+            catch (Exception exception)
             {
+                Diagnostics.Error("GroupMe could not be reached.", exception);
                 SetStatus("GroupMe could not be reached.");
             }
         }
@@ -107,16 +107,19 @@ namespace Group10
             if (group == null || api == null) return;
             try
             {
+                Diagnostics.Info("Opening " + (group.IsDirect ? "direct conversation " + group.DirectUserId : "group " + group.Id));
                 messages.Clear();
                 var loadedMessages = group.IsDirect
                     ? await api.GetDirectMessagesAsync(group.DirectUserId)
                     : await api.GetMessagesAsync(group.Id);
                 foreach (var message in loadedMessages.Reverse()) messages.Add(message);
+                Diagnostics.Info("Loaded " + loadedMessages.Count + " messages");
                 ConversationTitle.Text = group.Name;
                 SetStatus(group.Name);
             }
-            catch (HttpRequestException)
+            catch (Exception exception)
             {
+                Diagnostics.Error("Messages could not be loaded.", exception);
                 SetStatus("Messages could not be loaded.");
             }
         }
@@ -138,8 +141,9 @@ namespace Group10
                 }
                 MessageBox.Text = string.Empty;
             }
-            catch (HttpRequestException)
+            catch (Exception exception)
             {
+                Diagnostics.Error("Message could not be sent.", exception);
                 SetStatus("Message could not be sent.");
             }
         }
@@ -157,8 +161,9 @@ namespace Group10
                 button.IsEnabled = false;
                 button.Content = "LIKED";
             }
-            catch (HttpRequestException)
+            catch (Exception exception)
             {
+                Diagnostics.Error("The message could not be liked.", exception);
                 SetStatus("The message could not be liked.");
             }
         }
@@ -177,8 +182,9 @@ namespace Group10
                 foreach (var message in olderMessages) messages.Insert(0, message);
                 SetStatus(olderMessages.Count == 0 ? "No older messages." : "Older messages loaded.");
             }
-            catch (HttpRequestException)
+            catch (Exception exception)
             {
+                Diagnostics.Error("Older messages could not be loaded.", exception);
                 SetStatus("Older messages could not be loaded.");
             }
         }
@@ -207,8 +213,9 @@ namespace Group10
                 await api.AddMemberByPhoneAsync(group.Id, contact.DisplayName, phone.Number);
                 SetStatus("Invitation sent to " + contact.DisplayName + ".");
             }
-            catch (HttpRequestException)
+            catch (Exception exception)
             {
+                Diagnostics.Error("The contact could not be invited.", exception);
                 SetStatus("The contact could not be invited.");
             }
         }
@@ -301,8 +308,9 @@ namespace Group10
                 CreateGroupPane.Visibility = Visibility.Collapsed;
                 GroupsList.SelectedItem = group;
             }
-            catch (HttpRequestException)
+            catch (Exception exception)
             {
+                Diagnostics.Error("The group could not be created.", exception);
                 SetStatus("The group could not be created.");
             }
         }
