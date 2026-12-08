@@ -24,6 +24,7 @@ namespace Group10
         private string currentUserId;
         private bool isNarrow;
         private bool showingConversation;
+        private StorageFile pendingPhoto;
 
         public MainPage()
         {
@@ -230,24 +231,80 @@ namespace Group10
         {
             var group = GroupsList.SelectedItem as ChatGroup;
             var text = MessageBox.Text.Trim();
-            if (group == null || api == null || string.IsNullOrWhiteSpace(text)) return;
+            var photo = pendingPhoto;
+            if (group == null || api == null || (string.IsNullOrWhiteSpace(text) && photo == null)) return;
+            SendButton.IsEnabled = false;
+            AttachPhotoButton.IsEnabled = false;
             try
             {
+                string imageUrl = null;
+                if (photo != null)
+                {
+                    SetStatus("Uploading photo...");
+                    imageUrl = await UploadPhotoAsync(photo);
+                }
+
                 if (group.IsDirect)
                 {
-                    await api.SendDirectMessageAsync(group.DirectUserId, text);
+                    await api.SendDirectMessageAsync(group.DirectUserId, text, imageUrl);
                 }
                 else
                 {
-                    await api.SendMessageAsync(group.Id, text);
+                    await api.SendMessageAsync(group.Id, text, imageUrl);
                 }
                 MessageBox.Text = string.Empty;
+                ClearPendingPhoto();
+                SetStatus(string.Empty);
             }
             catch (Exception exception)
             {
                 Diagnostics.Error("Message could not be sent.", exception);
-                SetStatus("Message could not be sent.");
+                SetStatus("Message could not be sent. " + (exception is GroupMeApiException ? exception.Message : string.Empty));
             }
+            finally
+            {
+                SendButton.IsEnabled = true;
+                AttachPhotoButton.IsEnabled = true;
+            }
+        }
+
+        private async void AttachPhotoButton_Click(object sender, RoutedEventArgs e)
+        {
+            var picker = new Windows.Storage.Pickers.FileOpenPicker
+            {
+                SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.PicturesLibrary,
+                ViewMode = Windows.Storage.Pickers.PickerViewMode.Thumbnail
+            };
+            foreach (var extension in new[] { ".jpg", ".jpeg", ".png", ".gif", ".bmp" }) picker.FileTypeFilter.Add(extension);
+            var file = await picker.PickSingleFileAsync();
+            if (file == null) return;
+
+            pendingPhoto = file;
+            var preview = new Windows.UI.Xaml.Media.Imaging.BitmapImage { DecodePixelWidth = 112 };
+            using (var stream = await file.OpenReadAsync()) await preview.SetSourceAsync(stream);
+            PendingPhotoImage.Source = preview;
+            PendingPhotoText.Text = file.Name;
+            PendingPhotoPanel.Visibility = Visibility.Visible;
+        }
+
+        private void RemovePendingPhotoButton_Click(object sender, RoutedEventArgs e)
+        {
+            ClearPendingPhoto();
+        }
+
+        private void ClearPendingPhoto()
+        {
+            pendingPhoto = null;
+            PendingPhotoImage.Source = null;
+            PendingPhotoPanel.Visibility = Visibility.Collapsed;
+        }
+
+        private async Task<string> UploadPhotoAsync(StorageFile file)
+        {
+            var buffer = await FileIO.ReadBufferAsync(file);
+            var bytes = new byte[buffer.Length];
+            using (var reader = Windows.Storage.Streams.DataReader.FromBuffer(buffer)) reader.ReadBytes(bytes);
+            return await api.UploadImageAsync(bytes, string.IsNullOrWhiteSpace(file.ContentType) ? "image/jpeg" : file.ContentType);
         }
 
         private async void LikeMessageButton_Click(object sender, RoutedEventArgs e)

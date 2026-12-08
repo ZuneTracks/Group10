@@ -22,6 +22,7 @@ namespace Group10
     public sealed class GroupMeApiClient
     {
         private const string BaseAddress = "https://api.groupme.com/v3/";
+        private const string ImageServiceAddress = "https://image.groupme.com/pictures";
         private const int PageSize = 100;
         private readonly HttpClient client = new HttpClient();
 
@@ -82,23 +83,25 @@ namespace Group10
             return ReadMessages(response.ReadObject("response") ?? response, "direct_messages");
         }
 
-        public Task SendMessageAsync(string groupId, string text)
+        public Task SendMessageAsync(string groupId, string text, string imageUrl = null)
         {
             var message = new JsonObject
             {
                 ["source_guid"] = JsonValue.CreateStringValue(Guid.NewGuid().ToString()),
-                ["text"] = JsonValue.CreateStringValue(text)
+                ["text"] = JsonValue.CreateStringValue(text ?? string.Empty),
+                ["attachments"] = ImageAttachments(imageUrl)
             };
             return PostAsync("groups/" + Uri.EscapeDataString(groupId) + "/messages", new JsonObject { ["message"] = message });
         }
 
-        public Task SendDirectMessageAsync(string recipientId, string text)
+        public Task SendDirectMessageAsync(string recipientId, string text, string imageUrl = null)
         {
             var directMessage = new JsonObject
             {
                 ["source_guid"] = JsonValue.CreateStringValue(Guid.NewGuid().ToString()),
                 ["recipient_id"] = JsonValue.CreateStringValue(recipientId),
-                ["text"] = JsonValue.CreateStringValue(text)
+                ["text"] = JsonValue.CreateStringValue(text ?? string.Empty),
+                ["attachments"] = ImageAttachments(imageUrl)
             };
             return PostAsync("direct_messages", new JsonObject { ["direct_message"] = directMessage });
         }
@@ -136,6 +139,34 @@ namespace Group10
             var members = new JsonArray();
             members.Add(member);
             return PostAsync("groups/" + Uri.EscapeDataString(groupId) + "/members/add", new JsonObject { ["members"] = members });
+        }
+
+        // GroupMe only accepts image attachments hosted on its own image service.
+        public async Task<string> UploadImageAsync(byte[] imageBytes, string contentType)
+        {
+            var content = new ByteArrayContent(imageBytes);
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(string.IsNullOrWhiteSpace(contentType) ? "image/jpeg" : contentType);
+            using (var response = await client.PostAsync(ImageServiceAddress, content))
+            {
+                var payload = (await ReadResponseAsync(response)).ReadObject("payload");
+                var url = payload.ReadString("url") ?? payload.ReadString("picture_url");
+                if (string.IsNullOrWhiteSpace(url)) throw new GroupMeApiException(response.StatusCode, "GroupMe did not return an image URL.");
+                return url;
+            }
+        }
+
+        private static JsonArray ImageAttachments(string imageUrl)
+        {
+            var attachments = new JsonArray();
+            if (!string.IsNullOrWhiteSpace(imageUrl))
+            {
+                attachments.Add(new JsonObject
+                {
+                    ["type"] = JsonValue.CreateStringValue("image"),
+                    ["url"] = JsonValue.CreateStringValue(imageUrl)
+                });
+            }
+            return attachments;
         }
 
         private static IReadOnlyList<ChatMessage> ReadMessages(JsonObject payload, string arrayName)
