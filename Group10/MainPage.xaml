@@ -16,6 +16,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" Margin="16,0" VerticalAlignment="Center">
                     <Border Width="30" Height="30" CornerRadius="15" Background="White" Margin="0,0,10,0">
@@ -29,7 +30,10 @@
                 <Button x:Name="NewDirectMessageButton" Grid.Column="2" Style="{StaticResource CommandGlyphButtonStyle}" Click="NewDirectMessageButton_Click">
                     <TextBlock Text="&#xE8FA;" FontFamily="Segoe MDL2 Assets" FontSize="18" />
                 </Button>
-                <Button x:Name="SignOutButton" Grid.Column="3" Style="{StaticResource CommandGlyphButtonStyle}" Click="SignOutButton_Click">
+                <Button x:Name="DiagnosticsButton" Grid.Column="3" Style="{StaticResource CommandGlyphButtonStyle}" Click="DiagnosticsButton_Click">
+                    <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="18" />
+                </Button>
+                <Button x:Name="SignOutButton" Grid.Column="4" Style="{StaticResource CommandGlyphButtonStyle}" Click="SignOutButton_Click">
                     <TextBlock Text="&#xE8AC;" FontFamily="Segoe MDL2 Assets" FontSize="18" />
                 </Button>
             </Grid>
@@ -128,6 +132,7 @@
                 </Border>
                 <Button x:Name="SignInButton" Content="CONTINUE WITH GROUPME" Background="White" Foreground="{StaticResource Group10DarkBlueBrush}" FontWeight="SemiBold" Height="46" Click="SignInButton_Click" />
                 <TextBlock x:Name="StatusText" Foreground="White" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Margin="12,14,12,0" />
+                <HyperlinkButton Content="Diagnostics" Foreground="#DDEFFC" FontSize="12" HorizontalAlignment="Center" Margin="0,10,0,0" Click="DiagnosticsButton_Click" />
             </StackPanel>
         </Grid>
 
@@ -164,6 +169,31 @@
                     </StackPanel>
                 </StackPanel>
             </Border>
+        </Grid>
+
+        <Grid x:Name="DiagnosticsPane" Visibility="Collapsed" Background="#B2000000" Padding="16">
+            <Grid Background="White" CornerRadius="8" Padding="16">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Diagnostics" Foreground="#1E2D35" FontSize="22" FontWeight="SemiBold" />
+                    <TextBlock Text="Crashes and errors are recorded on this phone only. Share the log to send it for troubleshooting. It never contains your password or access token." Foreground="#657681" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,10" />
+                </StackPanel>
+                <ScrollViewer Grid.Row="1" Background="#F3F6F8" Padding="8" HorizontalScrollBarVisibility="Auto">
+                    <TextBlock x:Name="DiagnosticsLogText" Foreground="#26343B" FontFamily="Consolas" FontSize="11" IsTextSelectionEnabled="True" />
+                </ScrollViewer>
+                <TextBlock x:Name="DiagnosticsStatusText" Grid.Row="2" Foreground="#657681" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" />
+                <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                    <Button Content="CLEAR" Click="ClearDiagnosticsButton_Click" />
+                    <Button Content="COPY" Margin="8,0,0,0" Click="CopyDiagnosticsButton_Click" />
+                    <Button Content="SHARE" Margin="8,0,0,0" Click="ShareDiagnosticsButton_Click" />
+                    <Button Content="CLOSE" Background="{StaticResource Group10BlueBrush}" Foreground="White" Margin="8,0,0,0" Click="CloseDiagnosticsButton_Click" />
+                </StackPanel>
+            </Grid>
         </Grid>
     </Grid>
 </Page>

@@ -66,6 +66,7 @@
   <ItemGroup>
     <Compile Include="App.xaml.cs" />
     <Compile Include="ClientConfiguration.cs" />
+    <Compile Include="Diagnostics.cs" />
     <Compile Include="GroupMeApiClient.cs" />
     <Compile Include="MainPage.xaml.cs" />
     <Compile Include="Models.cs" />

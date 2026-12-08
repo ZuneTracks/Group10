@@ -4,7 +4,9 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
 using Windows.ApplicationModel.Contacts;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Security.Authentication.Web;
+using Windows.Storage;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -25,8 +27,17 @@ namespace Group10
             InitializeComponent();
             GroupsList.ItemsSource = groups;
             MessagesList.ItemsSource = messages;
-            Loaded += async (sender, args) => await RestoreSessionAsync();
-            Unloaded += (sender, args) => { if (push != null) push.Stop(); };
+            Loaded += async (sender, args) =>
+            {
+                DataTransferManager.GetForCurrentView().DataRequested += DiagnosticsShare_DataRequested;
+                await RestoreSessionAsync();
+                if (Diagnostics.HasPendingCrash) SetStatus("Group10 closed unexpectedly last time. Open Diagnostics to share the report.");
+            };
+            Unloaded += (sender, args) =>
+            {
+                DataTransferManager.GetForCurrentView().DataRequested -= DiagnosticsShare_DataRequested;
+                if (push != null) push.Stop();
+            };
         }
 
         private async Task RestoreSessionAsync()
@@ -345,6 +356,68 @@ namespace Group10
             var tokenPart = parameters.TrimStart('?', '#').Split('&').FirstOrDefault(part => part.StartsWith("access_token=", StringComparison.Ordinal));
             if (tokenPart == null) return null;
             return Uri.UnescapeDataString(tokenPart.Substring("access_token=".Length));
+        }
+
+        private void DiagnosticsButton_Click(object sender, RoutedEventArgs e)
+        {
+            Diagnostics.AcknowledgeCrash();
+            RefreshDiagnosticsLog();
+            DiagnosticsStatusText.Text = string.Empty;
+            DiagnosticsPane.Visibility = Visibility.Visible;
+        }
+
+        private void RefreshDiagnosticsLog()
+        {
+            var log = Diagnostics.ReadLog();
+            DiagnosticsLogText.Text = string.IsNullOrWhiteSpace(log) ? "No diagnostics have been recorded." : log;
+        }
+
+        private void CloseDiagnosticsButton_Click(object sender, RoutedEventArgs e)
+        {
+            DiagnosticsPane.Visibility = Visibility.Collapsed;
+        }
+
+        private void ClearDiagnosticsButton_Click(object sender, RoutedEventArgs e)
+        {
+            Diagnostics.Clear();
+            RefreshDiagnosticsLog();
+            DiagnosticsStatusText.Text = "Diagnostics cleared.";
+        }
+
+        private void CopyDiagnosticsButton_Click(object sender, RoutedEventArgs e)
+        {
+            var package = new DataPackage();
+            package.SetText(Diagnostics.ReadLog());
+            Clipboard.SetContent(package);
+            DiagnosticsStatusText.Text = "Diagnostics copied to the clipboard.";
+        }
+
+        private void ShareDiagnosticsButton_Click(object sender, RoutedEventArgs e)
+        {
+            DataTransferManager.ShowShareUI();
+        }
+
+        private async void DiagnosticsShare_DataRequested(DataTransferManager sender, DataRequestedEventArgs args)
+        {
+            var request = args.Request;
+            request.Data.Properties.Title = "Group10 diagnostics";
+            request.Data.Properties.Description = "Group10 crash and error log";
+            request.Data.SetText(Diagnostics.ReadLog());
+
+            var deferral = request.GetDeferral();
+            try
+            {
+                var file = await ApplicationData.Current.LocalFolder.TryGetItemAsync(Diagnostics.FileName) as StorageFile;
+                if (file != null) request.Data.SetStorageItems(new IStorageItem[] { file });
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Error("Attaching diagnostics file to share", exception);
+            }
+            finally
+            {
+                deferral.Complete();
+            }
         }
 
         private void SetStatus(string message)

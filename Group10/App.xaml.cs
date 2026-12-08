@@ -9,6 +9,7 @@ namespace Group10
         public App()
         {
             InitializeComponent();
+            Diagnostics.Initialize(this);
         }
 
         protected override void OnLaunched(LaunchActivatedEventArgs e)
