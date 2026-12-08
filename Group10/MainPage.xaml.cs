@@ -22,6 +22,7 @@ namespace Group10
         private GroupMeApiClient api;
         private PushClient push;
         private string currentUserId;
+        private bool initialized;
         private bool isNarrow;
         private bool showingConversation;
         private StorageFile pendingPhoto;
@@ -31,19 +32,79 @@ namespace Group10
             InitializeComponent();
             GroupsList.ItemsSource = groups;
             MessagesList.ItemsSource = messages;
+            DataTransferManager.GetForCurrentView().DataRequested += DiagnosticsShare_DataRequested;
             Loaded += async (sender, args) =>
             {
-                DataTransferManager.GetForCurrentView().DataRequested += DiagnosticsShare_DataRequested;
-                SystemNavigationManager.GetForCurrentView().BackRequested += MainPage_BackRequested;
+                if (initialized) return;
+                initialized = true;
                 await RestoreSessionAsync();
                 if (Diagnostics.HasPendingCrash) SetStatus("Group10 closed unexpectedly last time. Open Diagnostics to share the report.");
             };
-            Unloaded += (sender, args) =>
+        }
+
+        protected override async void OnNavigatedTo(Windows.UI.Xaml.Navigation.NavigationEventArgs e)
+        {
+            base.OnNavigatedTo(e);
+            SystemNavigationManager.GetForCurrentView().BackRequested += MainPage_BackRequested;
+            var action = AppSession.PendingAction;
+            var conversation = AppSession.PendingConversation;
+            AppSession.PendingAction = PendingMainAction.None;
+            AppSession.PendingConversation = null;
+            if (api == null) return;
+
+            ShowProfile(AppSession.CurrentUser);
+            switch (action)
             {
-                DataTransferManager.GetForCurrentView().DataRequested -= DiagnosticsShare_DataRequested;
-                SystemNavigationManager.GetForCurrentView().BackRequested -= MainPage_BackRequested;
-                if (push != null) push.Stop();
-            };
+                case PendingMainAction.SignOut:
+                    SignOut();
+                    return;
+                case PendingMainAction.ShowDiagnostics:
+                    OpenDiagnostics();
+                    return;
+                case PendingMainAction.RefreshConversations:
+                    try
+                    {
+                        await LoadConversationsAsync();
+                    }
+                    catch (Exception exception)
+                    {
+                        Diagnostics.Error("Chats could not be refreshed.", exception);
+                    }
+                    break;
+            }
+
+            if (conversation != null) OpenConversation(conversation);
+        }
+
+        protected override void OnNavigatedFrom(Windows.UI.Xaml.Navigation.NavigationEventArgs e)
+        {
+            base.OnNavigatedFrom(e);
+            SystemNavigationManager.GetForCurrentView().BackRequested -= MainPage_BackRequested;
+        }
+
+        private void OpenConversation(ChatGroup conversation)
+        {
+            var existing = conversation.IsDirect
+                ? groups.FirstOrDefault(item => item.IsDirect && item.DirectUserId == conversation.DirectUserId)
+                : groups.FirstOrDefault(item => !item.IsDirect && item.Id == conversation.Id);
+            if (existing == null)
+            {
+                groups.Insert(0, conversation);
+                existing = conversation;
+            }
+            GroupsList.SelectedItem = existing;
+            ShowConversation();
+        }
+
+        private void ShowProfile(GroupMeUser user)
+        {
+            ProfileInitials.Text = user == null ? string.Empty : user.Initials;
+            ProfileAvatar.ImageSource = user == null ? null : user.Avatar;
+        }
+
+        private void ProfileButton_Click(object sender, RoutedEventArgs e)
+        {
+            Frame.Navigate(typeof(ProfilePage));
         }
 
         private async Task RestoreSessionAsync()
@@ -92,6 +153,9 @@ namespace Group10
                 api = new GroupMeApiClient(token);
                 var user = await api.GetCurrentUserAsync();
                 currentUserId = user.Id;
+                AppSession.Api = api;
+                AppSession.CurrentUser = user;
+                ShowProfile(user);
                 await LoadConversationsAsync();
                 AuthenticationPane.Visibility = Visibility.Collapsed;
                 AppShell.Visibility = Visibility.Visible;
@@ -126,6 +190,7 @@ namespace Group10
 
             var started = groups.Where(item => item.IsDirect && !loadedChats.Any(chat => chat.DirectUserId == item.DirectUserId)).ToList();
             groups.Clear();
+            foreach (var chat in loadedChats) AppSession.Remember(chat.DirectUserId, chat.Name, chat.ImageUrl);
             foreach (var conversation in loadedGroups.Concat(loadedChats).Concat(started).OrderByDescending(item => item.LastActivity))
             {
                 groups.Add(conversation);
@@ -214,6 +279,7 @@ namespace Group10
                 foreach (var message in loadedMessages.Reverse())
                 {
                     message.ApplyCurrentUser(currentUserId);
+                    AppSession.Remember(message.SenderId, message.SenderName, message.AvatarUrl);
                     messages.Add(message);
                 }
                 Diagnostics.Info("Loaded " + loadedMessages.Count + " messages");
@@ -402,13 +468,15 @@ namespace Group10
             }
         }
 
-        private void SignOutButton_Click(object sender, RoutedEventArgs e)
+        private void SignOut()
         {
             if (push != null) push.Dispose();
             push = null;
             tokenStore.ClearToken();
             api = null;
             currentUserId = null;
+            AppSession.Clear();
+            ShowProfile(null);
             groups.Clear();
             messages.Clear();
             ConversationTitle.Text = "Select a chat";
@@ -570,6 +638,11 @@ namespace Group10
         }
 
         private void DiagnosticsButton_Click(object sender, RoutedEventArgs e)
+        {
+            OpenDiagnostics();
+        }
+
+        private void OpenDiagnostics()
         {
             Diagnostics.AcknowledgeCrash();
             RefreshDiagnosticsLog();

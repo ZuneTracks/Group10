@@ -1,4 +1,5 @@
 using Windows.ApplicationModel.Activation;
+using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 
@@ -18,7 +19,9 @@ namespace Group10
             if (rootFrame == null)
             {
                 rootFrame = new Frame();
+                rootFrame.Navigated += RootFrame_Navigated;
                 Window.Current.Content = rootFrame;
+                SystemNavigationManager.GetForCurrentView().BackRequested += App_BackRequested;
             }
 
             if (rootFrame.Content == null)
@@ -27,6 +30,22 @@ namespace Group10
             }
 
             Window.Current.Activate();
+        }
+
+        private static void RootFrame_Navigated(object sender, Windows.UI.Xaml.Navigation.NavigationEventArgs e)
+        {
+            var frame = (Frame)sender;
+            SystemNavigationManager.GetForCurrentView().AppViewBackButtonVisibility = frame.CanGoBack
+                ? AppViewBackButtonVisibility.Visible
+                : AppViewBackButtonVisibility.Collapsed;
+        }
+
+        private static void App_BackRequested(object sender, BackRequestedEventArgs e)
+        {
+            var frame = Window.Current.Content as Frame;
+            if (e.Handled || frame == null || !frame.CanGoBack) return;
+            e.Handled = true;
+            frame.GoBack();
         }
     }
 }

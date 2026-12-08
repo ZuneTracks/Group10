@@ -31,10 +31,66 @@ namespace Group10
             client.DefaultRequestHeaders.Add("X-Access-Token", accessToken);
         }
 
+        public string CurrentUserId { get; private set; }
+
         public async Task<GroupMeUser> GetCurrentUserAsync()
         {
-            var user = (await GetAsync("users/me")).ReadObject("response");
-            return new GroupMeUser { Id = user.ReadString("id"), Name = user.ReadString("name", "GroupMe user") };
+            var user = ReadUser((await GetAsync("users/me")).ReadObject("response"));
+            CurrentUserId = user.Id;
+            return user;
+        }
+
+        public async Task<GroupMeUser> UpdateCurrentUserAsync(string name, string email, string zipCode, string avatarUrl)
+        {
+            var body = new JsonObject();
+            if (name != null) body["name"] = JsonValue.CreateStringValue(name);
+            if (email != null) body["email"] = JsonValue.CreateStringValue(email);
+            if (zipCode != null) body["zip_code"] = JsonValue.CreateStringValue(zipCode);
+            if (avatarUrl != null) body["avatar_url"] = JsonValue.CreateStringValue(avatarUrl);
+            return ReadUser((await PostAsync("users/update", body)).ReadObject("response"));
+        }
+
+        public Task EnableSmsModeAsync(int hours)
+        {
+            return PostAsync("users/sms_mode", new JsonObject { ["duration"] = JsonValue.CreateNumberValue(Math.Max(1, Math.Min(48, hours))) });
+        }
+
+        public Task DisableSmsModeAsync()
+        {
+            return PostAsync("users/sms_mode/delete", null);
+        }
+
+        public async Task<IReadOnlyList<string>> GetBlockedUserIdsAsync()
+        {
+            var response = await GetAsync("blocks?user=" + Uri.EscapeDataString(CurrentUserId));
+            return response.ReadObject("response").ReadArray("blocks")
+                .Where(item => item.ValueType == JsonValueType.Object)
+                .Select(item => item.GetObject().ReadString("blocked_user_id"))
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .ToList();
+        }
+
+        public Task BlockUserAsync(string otherUserId)
+        {
+            return PostAsync("blocks?user=" + Uri.EscapeDataString(CurrentUserId) + "&otherUser=" + Uri.EscapeDataString(otherUserId), null);
+        }
+
+        public Task UnblockUserAsync(string otherUserId)
+        {
+            return PostAsync("blocks/delete?user=" + Uri.EscapeDataString(CurrentUserId) + "&otherUser=" + Uri.EscapeDataString(otherUserId), null);
+        }
+
+        private static GroupMeUser ReadUser(JsonObject user)
+        {
+            return new GroupMeUser
+            {
+                Id = user.ReadString("id"),
+                Name = user.ReadString("name", "GroupMe user"),
+                ImageUrl = user.ReadString("image_url"),
+                PhoneNumber = user.ReadString("phone_number"),
+                Email = user.ReadString("email"),
+                SmsMode = user.ReadString("sms") == "true"
+            };
         }
 
         public async Task<IReadOnlyList<ChatGroup>> GetGroupsAsync()

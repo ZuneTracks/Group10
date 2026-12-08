@@ -226,5 +226,20 @@ namespace Group10
     {
         public string Id { get; set; }
         public string Name { get; set; }
+        public string ImageUrl { get; set; }
+        public string PhoneNumber { get; set; }
+        public string Email { get; set; }
+        public bool SmsMode { get; set; }
+        public string Initials { get { return ImageService.Initials(Name); } }
+        public ImageSource Avatar { get { return ImageService.Thumbnail(ImageUrl, 128); } }
+    }
+
+    public sealed class KnownUser
+    {
+        public string UserId { get; set; }
+        public string Name { get; set; }
+        public string ImageUrl { get; set; }
+        public string Initials { get { return ImageService.Initials(Name); } }
+        public ImageSource Avatar { get { return ImageService.Thumbnail(ImageUrl, 72); } }
     }
 }
