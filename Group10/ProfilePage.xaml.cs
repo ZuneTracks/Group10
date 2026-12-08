@@ -31,7 +31,7 @@ namespace Group10
                 default: ThemeSystemOption.IsChecked = true; break;
             }
             var version = Package.Current.Id.Version;
-            VersionText.Text = "Group10 " + version.Major + "." + version.Minor + "." + version.Build + " - unofficial GroupMe client";
+            AboutBuildText.Text = string.Format("Build {0}.{1}.{2}.{3}", version.Major, version.Minor, version.Build, version.Revision);
         }
 
         protected override async void OnNavigatedTo(NavigationEventArgs e)
