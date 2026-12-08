@@ -47,18 +47,67 @@ namespace Group10
 
         public static ChatMessage ReadMessage(JsonObject value)
         {
-            var text = value.ReadString("text");
-            if (string.IsNullOrWhiteSpace(text)) text = DescribeAttachments(value.ReadArray("attachments"));
-            return new ChatMessage
+            var groupId = value.ReadString("group_id", string.Empty);
+            var message = new ChatMessage
             {
                 Id = value.ReadString("id", string.Empty),
-                GroupId = value.ReadString("group_id", string.Empty),
-                SenderId = value.ReadString("user_id", string.Empty),
+                GroupId = groupId,
+                SenderId = value.ReadString("user_id", value.ReadString("sender_id", string.Empty)),
                 RecipientId = value.ReadString("recipient_id", string.Empty),
                 SenderName = value.ReadString("name", "Unknown"),
-                Text = text,
+                AvatarUrl = value.ReadString("avatar_url"),
+                Text = value.ReadString("text", string.Empty),
+                IsSystem = value.ReadString("system") == "true",
                 CreatedAt = DateTimeOffset.FromUnixTimeSeconds((long)value.ReadNumber("created_at"))
             };
+
+            foreach (var item in value.ReadArray("attachments"))
+            {
+                if (item.ValueType != JsonValueType.Object) continue;
+                var attachment = item.GetObject();
+                switch (attachment.ReadString("type", string.Empty))
+                {
+                    case "image":
+                        if (message.ImageUrl == null) message.ImageUrl = attachment.ReadString("url");
+                        break;
+                    case "location":
+                        message.LocationName = attachment.ReadString("name");
+                        if (attachment.ReadString("lat") != null && attachment.ReadString("lng") != null)
+                        {
+                            message.Latitude = attachment.ReadNumber("lat");
+                            message.Longitude = attachment.ReadNumber("lng");
+                        }
+                        break;
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(message.Text) && message.ImageUrl == null && !message.Latitude.HasValue)
+            {
+                message.Text = DescribeAttachments(value.ReadArray("attachments"));
+            }
+
+            foreach (var item in value.ReadArray("favorited_by"))
+            {
+                if (item.ValueType == JsonValueType.String) message.FavoritedBy.Add(item.GetString());
+                else if (item.ValueType == JsonValueType.Number) message.FavoritedBy.Add(item.GetNumber().ToString("R", CultureInfo.InvariantCulture));
+            }
+            message.LikeCount = message.FavoritedBy.Count;
+
+            message.ConversationId = !string.IsNullOrEmpty(groupId)
+                ? groupId
+                : value.ReadString("conversation_id") ?? DirectConversationId(message.SenderId, message.RecipientId);
+            return message;
+        }
+
+        // Direct message conversation ids are both user ids joined by "+", lowest first.
+        public static string DirectConversationId(string firstUserId, string secondUserId)
+        {
+            long first, second;
+            if (long.TryParse(firstUserId, out first) && long.TryParse(secondUserId, out second) && second < first)
+            {
+                return secondUserId + "+" + firstUserId;
+            }
+            return firstUserId + "+" + secondUserId;
         }
 
         public static ChatGroup ReadGroup(JsonObject value)

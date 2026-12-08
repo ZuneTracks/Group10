@@ -210,7 +210,11 @@ namespace Group10
                 var loadedMessages = group.IsDirect
                     ? await api.GetDirectMessagesAsync(group.DirectUserId)
                     : await api.GetMessagesAsync(group.Id);
-                foreach (var message in loadedMessages.Reverse()) messages.Add(message);
+                foreach (var message in loadedMessages.Reverse())
+                {
+                    message.ApplyCurrentUser(currentUserId);
+                    messages.Add(message);
+                }
                 Diagnostics.Info("Loaded " + loadedMessages.Count + " messages");
                 SetStatus(loadedMessages.Count == 0 ? "No messages yet." : string.Empty);
                 if (messages.Count > 0) MessagesList.ScrollIntoView(messages[messages.Count - 1]);
@@ -250,20 +254,39 @@ namespace Group10
         {
             var button = sender as Button;
             var message = button == null ? null : button.Tag as ChatMessage;
-            var group = GroupsList.SelectedItem as ChatGroup;
-            if (message == null || group == null || group.IsDirect || api == null) return;
+            if (message == null || api == null || string.IsNullOrWhiteSpace(message.ConversationId)) return;
 
+            var wasLiked = message.IsLikedByMe;
+            message.IsLikedByMe = !wasLiked;
+            message.LikeCount = Math.Max(0, message.LikeCount + (wasLiked ? -1 : 1));
             try
             {
-                await api.LikeMessageAsync(group.Id, message.Id);
-                button.IsEnabled = false;
-                button.Content = "LIKED";
+                if (wasLiked) await api.UnlikeMessageAsync(message.ConversationId, message.Id);
+                else await api.LikeMessageAsync(message.ConversationId, message.Id);
             }
             catch (Exception exception)
             {
-                Diagnostics.Error("The message could not be liked.", exception);
-                SetStatus("The message could not be liked.");
+                message.IsLikedByMe = wasLiked;
+                message.LikeCount = Math.Max(0, message.LikeCount + (wasLiked ? 1 : -1));
+                Diagnostics.Error(wasLiked ? "The like could not be removed." : "The message could not be liked.", exception);
+                SetStatus(wasLiked ? "The like could not be removed." : "The message could not be liked.");
             }
+        }
+
+        private async void MessageImage_Tapped(object sender, Windows.UI.Xaml.Input.TappedRoutedEventArgs e)
+        {
+            var message = (sender as FrameworkElement)?.Tag as ChatMessage;
+            Uri uri;
+            if (message != null && Uri.TryCreate(message.ImageUrl, UriKind.Absolute, out uri)) await Windows.System.Launcher.LaunchUriAsync(uri);
+        }
+
+        private async void MessageLocation_Click(object sender, RoutedEventArgs e)
+        {
+            var message = (sender as FrameworkElement)?.Tag as ChatMessage;
+            if (message == null || !message.Latitude.HasValue || !message.Longitude.HasValue) return;
+            var point = message.Latitude.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) + "_" + message.Longitude.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var name = Uri.EscapeDataString(string.IsNullOrWhiteSpace(message.LocationName) ? "Shared location" : message.LocationName);
+            await Windows.System.Launcher.LaunchUriAsync(new Uri("bingmaps:?collection=point." + point + "_" + name + "&lvl=15"));
         }
 
         private async void LoadOlderMessagesButton_Click(object sender, RoutedEventArgs e)
@@ -277,7 +300,11 @@ namespace Group10
                 var olderMessages = conversation.IsDirect
                     ? await api.GetDirectMessagesAsync(conversation.DirectUserId, oldestMessageId)
                     : await api.GetMessagesAsync(conversation.Id, oldestMessageId);
-                foreach (var message in olderMessages) messages.Insert(0, message);
+                foreach (var message in olderMessages)
+                {
+                    message.ApplyCurrentUser(currentUserId);
+                    messages.Insert(0, message);
+                }
                 SetStatus(olderMessages.Count == 0 ? "No older messages." : "Older messages loaded.");
             }
             catch (Exception exception)
@@ -366,6 +393,7 @@ namespace Group10
 
                 if (selected != null && selected == conversation && !messages.Any(item => item.Id == message.Id))
                 {
+                    message.ApplyCurrentUser(currentUserId);
                     messages.Add(message);
                     MessagesList.ScrollIntoView(message);
                 }

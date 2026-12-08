@@ -115,16 +115,35 @@
                     </ListView.ItemContainerStyle>
                     <ListView.ItemTemplate>
                         <DataTemplate>
-                            <StackPanel Margin="0,0,0,12">
-                                <StackPanel Orientation="Horizontal" Margin="4,0,4,3">
-                                    <TextBlock Text="{Binding SenderName}" Foreground="{StaticResource Group10DarkBlueBrush}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding ShortTimestamp}" Foreground="#7D8B94" FontSize="11" Margin="8,2,0,0" />
+                            <Grid Margin="0,0,0,12" HorizontalAlignment="{Binding BubbleAlignment}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid Width="36" Height="36" VerticalAlignment="Top" Margin="0,2,8,0" Visibility="{Binding SenderVisibility}">
+                                    <Ellipse Fill="{StaticResource Group10BlueBrush}" />
+                                    <TextBlock Text="{Binding Initials}" Foreground="White" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Ellipse>
+                                        <Ellipse.Fill>
+                                            <ImageBrush ImageSource="{Binding Avatar}" Stretch="UniformToFill" />
+                                        </Ellipse.Fill>
+                                    </Ellipse>
+                                </Grid>
+                                <StackPanel Grid.Column="1">
+                                    <StackPanel Orientation="Horizontal" Margin="2,0,4,3" Visibility="{Binding SenderVisibility}">
+                                        <TextBlock Text="{Binding SenderName}" Foreground="{StaticResource Group10DarkBlueBrush}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding ShortTimestamp}" Foreground="#7D8B94" FontSize="11" Margin="8,2,0,0" />
+                                    </StackPanel>
+                                    <Border Background="{Binding BubbleBrush}" BorderBrush="{StaticResource Group10DividerBrush}" BorderThickness="1" CornerRadius="8" Padding="10,7" HorizontalAlignment="Left">
+                                        <StackPanel>
+                                            <Image Source="{Binding Image}" Visibility="{Binding ImageVisibility}" MaxHeight="260" MaxWidth="260" Stretch="Uniform" HorizontalAlignment="Left" Margin="0,0,0,4" Tag="{Binding}" Tapped="MessageImage_Tapped" />
+                                            <TextBlock Text="{Binding Text}" Visibility="{Binding TextVisibility}" Foreground="#26343B" TextWrapping="WrapWholeWords" IsTextSelectionEnabled="True" />
+                                            <HyperlinkButton Content="{Binding LocationText}" Visibility="{Binding LocationVisibility}" Tag="{Binding}" Padding="0" Click="MessageLocation_Click" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Button Content="{Binding LikeText}" Tag="{Binding}" Visibility="{Binding SenderVisibility}" Foreground="#D64566" Background="Transparent" BorderThickness="0" FontSize="13" HorizontalAlignment="Left" Margin="0,2,0,0" Padding="4,0" MinHeight="0" Click="LikeMessageButton_Click" />
                                 </StackPanel>
-                                <Border Background="White" BorderBrush="{StaticResource Group10DividerBrush}" BorderThickness="1" CornerRadius="8" Padding="10,7" HorizontalAlignment="Left">
-                                    <TextBlock Text="{Binding Text}" Foreground="#26343B" TextWrapping="WrapWholeWords" IsTextSelectionEnabled="True" />
-                                </Border>
-                                <Button Content="LIKE" Tag="{Binding}" Foreground="{StaticResource Group10DarkBlueBrush}" FontSize="11" HorizontalAlignment="Left" Margin="2,4,0,0" Padding="4,0" Click="LikeMessageButton_Click" />
-                            </StackPanel>
+                            </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>

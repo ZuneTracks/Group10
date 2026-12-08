@@ -120,6 +120,11 @@ namespace Group10
             return PostAsync("messages/" + Uri.EscapeDataString(conversationId) + "/" + Uri.EscapeDataString(messageId) + "/like", null);
         }
 
+        public Task UnlikeMessageAsync(string conversationId, string messageId)
+        {
+            return PostAsync("messages/" + Uri.EscapeDataString(conversationId) + "/" + Uri.EscapeDataString(messageId) + "/unlike", null);
+        }
+
         public Task AddMemberByPhoneAsync(string groupId, string nickname, string phoneNumber)
         {
             var member = new JsonObject

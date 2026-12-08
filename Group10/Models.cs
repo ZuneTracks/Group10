@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using Windows.UI;
+using Windows.UI.Xaml;
 using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Media.Imaging;
 
@@ -35,6 +37,13 @@ namespace Group10
             var url = imageUrl.IndexOf("i.groupme.com", StringComparison.OrdinalIgnoreCase) >= 0 ? imageUrl + ".preview" : imageUrl;
             if (!Uri.TryCreate(url, UriKind.Absolute, out uri)) return null;
             return new BitmapImage(uri) { DecodePixelWidth = decodeWidth, DecodePixelType = DecodePixelType.Logical };
+        }
+
+        public static ImageSource Large(string imageUrl)
+        {
+            Uri uri;
+            if (string.IsNullOrWhiteSpace(imageUrl) || !Uri.TryCreate(imageUrl, UriKind.Absolute, out uri)) return null;
+            return new BitmapImage(uri) { DecodePixelWidth = 480, DecodePixelType = DecodePixelType.Logical };
         }
 
         public static string Initials(string name)
@@ -125,15 +134,92 @@ namespace Group10
 
     public sealed class ChatMessage : ObservableObject
     {
+        private int likeCount;
+        private bool isLikedByMe;
+        private ImageSource avatar;
+        private ImageSource image;
+
+        public ChatMessage()
+        {
+            FavoritedBy = new List<string>();
+        }
+
         public string Id { get; set; }
         public string GroupId { get; set; }
+        public string ConversationId { get; set; }
         public string SenderId { get; set; }
         public string RecipientId { get; set; }
         public string SenderName { get; set; }
+        public string AvatarUrl { get; set; }
         public string Text { get; set; }
+        public string ImageUrl { get; set; }
+        public string LocationName { get; set; }
+        public double? Latitude { get; set; }
+        public double? Longitude { get; set; }
+        public bool IsSystem { get; set; }
+        public bool IsMine { get; set; }
+        public List<string> FavoritedBy { get; private set; }
         public DateTimeOffset CreatedAt { get; set; }
         public string Timestamp { get { return CreatedAt.LocalDateTime.ToString("g"); } }
-        public string ShortTimestamp { get { return CreatedAt.LocalDateTime.ToString("h:mm tt"); } }
+        public string ShortTimestamp
+        {
+            get
+            {
+                var local = CreatedAt.LocalDateTime;
+                return local.Date == DateTime.Now.Date ? local.ToString("h:mm tt") : local.ToString("MMM d, h:mm tt");
+            }
+        }
+        public string Initials { get { return ImageService.Initials(SenderName); } }
+
+        public ImageSource Avatar
+        {
+            get { return avatar ?? (avatar = ImageService.Thumbnail(AvatarUrl, 72)); }
+        }
+
+        public ImageSource Image
+        {
+            get { return image ?? (image = ImageService.Large(ImageUrl)); }
+        }
+
+        public bool HasText { get { return !string.IsNullOrWhiteSpace(Text); } }
+        public Visibility TextVisibility { get { return HasText ? Visibility.Visible : Visibility.Collapsed; } }
+        public Visibility ImageVisibility { get { return string.IsNullOrWhiteSpace(ImageUrl) ? Visibility.Collapsed : Visibility.Visible; } }
+        public Visibility LocationVisibility { get { return Latitude.HasValue && Longitude.HasValue ? Visibility.Visible : Visibility.Collapsed; } }
+        public Visibility SenderVisibility { get { return IsSystem ? Visibility.Collapsed : Visibility.Visible; } }
+        public string LocationText { get { return "\uD83D\uDCCD " + (string.IsNullOrWhiteSpace(LocationName) ? "Shared location" : LocationName); } }
+        public HorizontalAlignment BubbleAlignment { get { return IsSystem ? HorizontalAlignment.Center : HorizontalAlignment.Left; } }
+        public Brush BubbleBrush
+        {
+            get
+            {
+                if (IsSystem) return new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
+                return new SolidColorBrush(IsMine ? Color.FromArgb(255, 0xDC, 0xEE, 0xFA) : Colors.White);
+            }
+        }
+
+        public int LikeCount
+        {
+            get { return likeCount; }
+            set { if (SetProperty(ref likeCount, value)) OnPropertyChanged("LikeText"); }
+        }
+
+        public bool IsLikedByMe
+        {
+            get { return isLikedByMe; }
+            set { if (SetProperty(ref isLikedByMe, value)) OnPropertyChanged("LikeText"); }
+        }
+
+        public string LikeText
+        {
+            get { return (IsLikedByMe ? "\u2665" : "\u2661") + (LikeCount > 0 ? " " + LikeCount : string.Empty); }
+        }
+
+        public void ApplyCurrentUser(string currentUserId)
+        {
+            IsMine = !string.IsNullOrEmpty(currentUserId) && SenderId == currentUserId;
+            IsLikedByMe = !string.IsNullOrEmpty(currentUserId) && FavoritedBy.Contains(currentUserId);
+            LikeCount = FavoritedBy.Count;
+        }
     }
 
     public sealed class GroupMeUser
