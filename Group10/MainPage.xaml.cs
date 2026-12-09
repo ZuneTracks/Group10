@@ -126,6 +126,8 @@ namespace Group10
         {
             var token = tokenStore.GetToken();
             if (!string.IsNullOrWhiteSpace(token)) await StartSessionAsync(token);
+            if (AppShell.Visibility != Visibility.Visible) AuthenticationPane.Visibility = Visibility.Visible;
+            LoadingPane.Visibility = Visibility.Collapsed;
         }
 
         private async void SignInButton_Click(object sender, RoutedEventArgs e)

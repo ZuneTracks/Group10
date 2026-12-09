@@ -185,7 +185,7 @@
             </Grid>
         </Grid>
 
-        <Grid x:Name="AuthenticationPane" Background="{StaticResource Group10BlueBrush}" Padding="28">
+        <Grid x:Name="AuthenticationPane" Visibility="Collapsed" Background="{StaticResource Group10BlueBrush}" Padding="28">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
@@ -289,6 +289,12 @@
                     <Button Content="CLOSE" Background="{StaticResource Group10BlueBrush}" Foreground="{StaticResource Group10OnAccentBrush}" Margin="8,0,0,0" Click="CloseDiagnosticsButton_Click" />
                 </StackPanel>
             </Grid>
+        </Grid>
+
+        <!-- Continues the system splash screen while a saved sign-in is restored. -->
+        <Grid x:Name="LoadingPane" Background="{StaticResource Group10BlueBrush}">
+            <Image Source="Assets/SplashScreen.png" MaxWidth="620" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <ProgressRing IsActive="True" Foreground="{StaticResource Group10OnAccentBrush}" Width="32" Height="32" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,72" />
         </Grid>
     </Grid>
 </Page>
