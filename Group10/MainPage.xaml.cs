@@ -33,6 +33,13 @@ namespace Group10
         private bool pendingAttachmentIsVideo;
         private readonly DispatcherTimer conversationRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
         private bool refreshingConversation;
+        // GroupMe clients resend typing about every second and treat a few quiet seconds as stopped.
+        private static readonly TimeSpan TypingSendInterval = TimeSpan.FromSeconds(1);
+        private readonly DispatcherTimer typingTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+        private DateTimeOffset lastTypingSent;
+        private string typingUserId;
+        private string lastReadReceiptSent;
+        private ChatMessage seenMessage;
 
         public MainPage()
         {
@@ -41,6 +48,7 @@ namespace Group10
             MessagesList.ItemsSource = messages;
             DataTransferManager.GetForCurrentView().DataRequested += DiagnosticsShare_DataRequested;
             conversationRefreshTimer.Tick += async (sender, args) => await RefreshOpenConversationAsync();
+            typingTimer.Tick += (sender, args) => HideTyping();
             Application.Current.Resuming += App_Resuming;
             Loaded += async (sender, args) =>
             {
@@ -186,8 +194,13 @@ namespace Group10
                 SetStatus("Signed in as " + user.Name + ".");
                 push = new PushClient(token);
                 push.MessageReceived += Push_MessageReceived;
+                push.MessageChanged += Push_MessageChanged;
+                push.LikesChanged += Push_LikesChanged;
+                push.Typing += Push_Typing;
+                push.ReadReceiptReceived += Push_ReadReceiptReceived;
                 push.Connected += Push_Connected;
                 _ = push.StartAsync(user.Id);
+                _ = push.WatchConversationAsync(PushClient.ConversationChannel(GroupsList.SelectedItem as ChatGroup, currentUserId));
                 BackgroundSync.RememberUser(user.Id);
                 await BackgroundSync.UpdateRegistrationAsync();
                 OpenPendingConversation();
@@ -299,6 +312,10 @@ namespace Group10
             AddGroupMemberButton.Visibility = group.IsDirect ? Visibility.Collapsed : Visibility.Visible;
             EmptyConversationText.Visibility = Visibility.Collapsed;
             ShowConversation();
+            HideTyping();
+            seenMessage = null;
+            lastReadReceiptSent = null;
+            if (push != null) _ = push.WatchConversationAsync(PushClient.ConversationChannel(group, currentUserId));
             try
             {
                 Diagnostics.Info("Opening " + (group.IsDirect ? "direct conversation " + group.DirectUserId : "group " + group.Id));
@@ -313,6 +330,8 @@ namespace Group10
                     AddMessage(message);
                 }
                 conversationRefreshTimer.Start();
+                ApplyReadReceipt((loadedMessages as DirectMessageList)?.ReadReceipt);
+                SendReadReceipt(group);
                 Diagnostics.Info("Loaded " + loadedMessages.Count + " messages");
                 SetStatus(loadedMessages.Count == 0 ? "No messages yet." : string.Empty);
                 if (messages.Count > 0) MessagesList.ScrollIntoView(messages[messages.Count - 1]);
@@ -668,6 +687,9 @@ namespace Group10
         private void SignOut()
         {
             conversationRefreshTimer.Stop();
+            HideTyping();
+            seenMessage = null;
+            lastReadReceiptSent = null;
             if (push != null) push.Dispose();
             push = null;
             tokenStore.ClearToken();
@@ -712,8 +734,109 @@ namespace Group10
                 if (selected != null && selected == conversation && AddMessage(message))
                 {
                     MessagesList.ScrollIntoView(message);
+                    if (message.SenderId == typingUserId) HideTyping();
+                    if (!message.IsMine) SendReadReceipt(selected);
                 }
             });
+        }
+
+        private async void Push_MessageChanged(object sender, ChatMessage message)
+        {
+            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => UpdateMessage(message));
+        }
+
+        private async void Push_LikesChanged(object sender, ChatMessage line)
+        {
+            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+            {
+                var existing = messages.FirstOrDefault(item => item.Id == line.Id);
+                if (existing != null) existing.SetLikes(line.FavoritedBy, currentUserId);
+            });
+        }
+
+        private async void Push_Typing(object sender, string userId)
+        {
+            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+            {
+                var conversation = GroupsList.SelectedItem as ChatGroup;
+                if (conversation == null) return;
+                var name = conversation.IsDirect && userId == conversation.DirectUserId ? conversation.Name : AppSession.Lookup(userId).Name;
+                typingUserId = userId;
+                TypingText.Text = name + " is typing\u2026";
+                TypingText.Visibility = Visibility.Visible;
+                typingTimer.Stop();
+                typingTimer.Start();
+            });
+        }
+
+        private async void Push_ReadReceiptReceived(object sender, ReadReceipt receipt)
+        {
+            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => ApplyReadReceipt(receipt));
+        }
+
+        private void HideTyping()
+        {
+            typingTimer.Stop();
+            typingUserId = null;
+            TypingText.Visibility = Visibility.Collapsed;
+        }
+
+        private void MessageBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (push == null || GroupsList.SelectedItem == null || string.IsNullOrWhiteSpace(MessageBox.Text)) return;
+            var now = DateTimeOffset.UtcNow;
+            if (now - lastTypingSent < TypingSendInterval) return;
+            lastTypingSent = now;
+            _ = push.SendTypingAsync();
+        }
+
+        // Marks the newest message from the other person as seen, like GroupMe's own apps do for direct messages.
+        private async void SendReadReceipt(ChatGroup conversation)
+        {
+            if (conversation == null || !conversation.IsDirect || api == null || GroupsList.SelectedItem != conversation) return;
+            if (isNarrow && !showingConversation) return;
+            var latest = messages.LastOrDefault(item => !item.IsMine && !item.IsSystem);
+            if (latest == null || latest.Id == lastReadReceiptSent) return;
+            lastReadReceiptSent = latest.Id;
+            try
+            {
+                await api.MarkDirectMessagesReadAsync(JsonReader.DirectConversationId(currentUserId, conversation.DirectUserId), latest.Id);
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Info("Read receipt could not be sent (" + exception.GetType().Name + ")");
+            }
+        }
+
+        // Shows "Seen" under my newest message the other person has read.
+        private void ApplyReadReceipt(ReadReceipt receipt)
+        {
+            var conversation = GroupsList.SelectedItem as ChatGroup;
+            if (receipt == null || conversation == null || !conversation.IsDirect || receipt.UserId != conversation.DirectUserId) return;
+            if (!string.IsNullOrEmpty(receipt.ConversationId) && receipt.ConversationId != JsonReader.DirectConversationId(currentUserId, conversation.DirectUserId)) return;
+            var target = messages.LastOrDefault(item => item.IsMine && ChatMessage.CompareIds(item.Id, receipt.MessageId) <= 0);
+            if (target == null || target == seenMessage) return;
+            if (seenMessage != null && messages.Contains(seenMessage) && ChatMessage.CompareIds(seenMessage.Id, target.Id) > 0) return;
+            if (seenMessage != null) seenMessage.ReceiptText = null;
+            seenMessage = target;
+            target.ReceiptText = "Seen";
+        }
+
+        // Applies edits, deletions and like changes to a message already on screen.
+        private void UpdateMessage(ChatMessage updated)
+        {
+            var existing = messages.FirstOrDefault(item => item.Id == updated.Id);
+            if (existing == null) return;
+            updated.ApplyCurrentUser(currentUserId);
+            if (existing.Text == updated.Text && existing.ImageUrl == updated.ImageUrl && existing.VideoUrl == updated.VideoUrl && existing.IsEdited == updated.IsEdited)
+            {
+                if (!existing.FavoritedBy.OrderBy(id => id).SequenceEqual(updated.FavoritedBy.OrderBy(id => id))) existing.SetLikes(updated.FavoritedBy, currentUserId);
+                return;
+            }
+            if (updated.FavoritedBy.Count == 0 && existing.FavoritedBy.Count > 0) updated.SetLikes(existing.FavoritedBy.ToList(), currentUserId);
+            updated.ReceiptText = existing.ReceiptText;
+            if (seenMessage == existing) seenMessage = updated;
+            messages[messages.IndexOf(existing)] = updated;
         }
 
         private async void Push_Connected(object sender, EventArgs e)
@@ -775,8 +898,11 @@ namespace Group10
                 foreach (var message in latest.Reverse())
                 {
                     if (AddMessage(message)) newest = message;
+                    else UpdateMessage(message);
                 }
                 if (newest != null && messages.Count > 0 && messages[messages.Count - 1] == newest) MessagesList.ScrollIntoView(newest);
+                ApplyReadReceipt((latest as DirectMessageList)?.ReadReceipt);
+                if (newest != null && !newest.IsMine) SendReadReceipt(conversation);
             }
             catch (Exception exception)
             {

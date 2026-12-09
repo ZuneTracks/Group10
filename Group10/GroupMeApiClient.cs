@@ -25,6 +25,7 @@ namespace Group10
         private const string ImageServiceAddress = "https://image.groupme.com/pictures";
         // Not part of the documented public API; this is the service GroupMe's own apps use for videos.
         private const string VideoServiceAddress = "https://video.groupme.com/transcode";
+        private const string ReadReceiptsAddress = "https://v2.groupme.com/read_receipts";
         private static readonly TimeSpan VideoProcessingTimeout = TimeSpan.FromMinutes(10);
         private const int PageSize = 100;
         private readonly HttpClient client = new HttpClient();
@@ -142,12 +143,34 @@ namespace Group10
             return ReadMessages((await GetAsync(path)).ReadObject("response"), "messages");
         }
 
-        public async Task<IReadOnlyList<ChatMessage>> GetDirectMessagesAsync(string otherUserId, string beforeMessageId = null)
+        public async Task<DirectMessageList> GetDirectMessagesAsync(string otherUserId, string beforeMessageId = null)
         {
             var path = "direct_messages?other_user_id=" + Uri.EscapeDataString(otherUserId);
             if (!string.IsNullOrWhiteSpace(beforeMessageId)) path += "&before_id=" + Uri.EscapeDataString(beforeMessageId);
             var response = await GetAsync(path);
-            return ReadMessages(response.ReadObject("response") ?? response, "direct_messages");
+            var body = response.ReadObject("response") ?? response;
+            return new DirectMessageList(ReadMessages(body, "direct_messages"))
+            {
+                ReadReceipt = JsonReader.ReadReadReceipt(body.ReadObject("read_receipt"))
+            };
+        }
+
+        // Not part of the documented public API: tells the other person their direct messages were seen.
+        public async Task MarkDirectMessagesReadAsync(string conversationId, string messageId)
+        {
+            try
+            {
+                await PostAsync("conversations/" + Uri.EscapeDataString(conversationId).Replace("%2B", "+") + "/read_receipt", null);
+            }
+            catch (GroupMeApiException)
+            {
+                var receipt = new JsonObject
+                {
+                    ["message_id"] = JsonValue.CreateStringValue(messageId),
+                    ["chat_id"] = JsonValue.CreateStringValue(conversationId)
+                };
+                await PostAsync(ReadReceiptsAddress, new JsonObject { ["read_receipt"] = receipt });
+            }
         }
 
         public async Task<ChatMessage> SendMessageAsync(string groupId, string text, string imageUrl = null, VideoUpload video = null)
@@ -326,7 +349,7 @@ namespace Group10
             var content = body == null
                 ? new StringContent(string.Empty)
                 : new StringContent(body.Stringify(), Encoding.UTF8, "application/json");
-            using (var response = await client.PostAsync(BaseAddress + path, content))
+            using (var response = await client.PostAsync(path.StartsWith("https://", StringComparison.Ordinal) ? path : BaseAddress + path, content))
             {
                 return await ReadResponseAsync(response);
             }

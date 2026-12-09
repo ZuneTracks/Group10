@@ -45,6 +45,8 @@ There are no delivered/read receipts, because the public API doesn't provide the
 
 Video sending is the one exception to using only the documented API. It uses the video service GroupMe's own apps use (`video.groupme.com`, described in the community [OpenGM docs](https://groupme-js.github.io/GroupMeCommunityDocs/api/uploads/video/)). GroupMe could change it without notice.
 
+The open chat's push channel (`/group/{id}` or `/direct_message/{a}_{b}`) is also undocumented. Group10 uses it for typing indicators, live edits, deletions and likes, and Seen receipts in direct messages. Opening a direct message sends a read receipt to GroupMe, as GroupMe's own apps do. If GroupMe changes these, the 15-second refresh still keeps chats up to date.
+
 ## Requirements
 
 - Visual Studio 2017 with the Universal Windows Platform workload

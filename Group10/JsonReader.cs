@@ -99,11 +99,20 @@ namespace Group10
                 else if (item.ValueType == JsonValueType.Number) message.FavoritedBy.Add(item.GetNumber().ToString("R", CultureInfo.InvariantCulture));
             }
             message.LikeCount = message.FavoritedBy.Count;
+            message.IsEdited = value.ReadNumber("updated_at") > 0 && value.ReadString("deleted_at") == null;
 
             message.ConversationId = !string.IsNullOrEmpty(groupId)
                 ? groupId
-                : value.ReadString("conversation_id") ?? DirectConversationId(message.SenderId, message.RecipientId);
+                : value.ReadString("conversation_id") ?? value.ReadString("chat_id") ?? DirectConversationId(message.SenderId, message.RecipientId);
             return message;
+        }
+
+        public static ReadReceipt ReadReadReceipt(JsonObject value)
+        {
+            var messageId = value.ReadString("message_id");
+            var userId = value.ReadString("user_id");
+            if (string.IsNullOrEmpty(messageId) || string.IsNullOrEmpty(userId)) return null;
+            return new ReadReceipt { ConversationId = value.ReadString("chat_id", string.Empty), MessageId = messageId, UserId = userId };
         }
 
         // Direct message conversation ids are both user ids joined by "+", lowest first.

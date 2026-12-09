@@ -46,7 +46,8 @@ Group10 communicates directly with GroupMe's servers:
 - `api.groupme.com` for account, group, and message operations.
 - `image.groupme.com` for photo uploads.
 - `video.groupme.com` for video uploads.
-- `push.groupme.com` for live message updates.
+- `push.groupme.com` for live message updates and typing indicators. While you type in a chat, Group10 tells the chat members you are typing.
+- `api.groupme.com` / `v2.groupme.com` read receipts. Opening a direct message tells the other person you have seen it.
 
 Profile pictures and shared images are downloaded from GroupMe's image servers.
 

@@ -19,8 +19,16 @@ namespace Group10
         private CancellationTokenSource cancellation;
         private string clientId;
         private int requestId;
+        private string userId;
+        private string conversationChannel;
+        private string subscribedChannel;
+        private bool updatingSubscription;
 
         public event EventHandler<ChatMessage> MessageReceived;
+        public event EventHandler<ChatMessage> MessageChanged;
+        public event EventHandler<ChatMessage> LikesChanged;
+        public event EventHandler<string> Typing;
+        public event EventHandler<ReadReceipt> ReadReceiptReceived;
         public event EventHandler Connected;
 
         public PushClient(string token)
@@ -31,6 +39,7 @@ namespace Group10
         public async Task StartAsync(string userId)
         {
             Stop();
+            this.userId = userId;
             var source = new CancellationTokenSource();
             cancellation = source;
             var cancellationToken = source.Token;
@@ -42,10 +51,13 @@ namespace Group10
                     await ConnectAsync(userId, cancellationToken);
                     retryDelay = MinimumRetryDelay;
                     Connected?.Invoke(this, EventArgs.Empty);
+                    await UpdateConversationSubscriptionAsync();
                     await PollAsync(cancellationToken);
                 }
                 catch (Exception exception)
                 {
+                    clientId = null;
+                    subscribedChannel = null;
                     if (cancellationToken.IsCancellationRequested) return;
                     Diagnostics.Info("Live updates disconnected (" + exception.GetType().Name + "); retrying in " + (int)retryDelay.TotalSeconds + "s");
                 }
@@ -59,6 +71,89 @@ namespace Group10
                     return;
                 }
                 retryDelay = TimeSpan.FromSeconds(Math.Min(retryDelay.TotalSeconds * 2, MaximumRetryDelay.TotalSeconds));
+            }
+        }
+
+        // Group and DM channels carry typing, edits, deletions and read receipts for the open chat.
+        // Not part of the documented public API; DM channels join the two user ids with "_".
+        public static string ConversationChannel(ChatGroup conversation, string currentUserId)
+        {
+            if (conversation == null) return null;
+            return conversation.IsDirect
+                ? "/direct_message/" + JsonReader.DirectConversationId(currentUserId, conversation.DirectUserId).Replace('+', '_')
+                : "/group/" + conversation.Id;
+        }
+
+        public Task WatchConversationAsync(string channel)
+        {
+            conversationChannel = channel;
+            return UpdateConversationSubscriptionAsync();
+        }
+
+        private async Task UpdateConversationSubscriptionAsync()
+        {
+            var channel = conversationChannel;
+            var id = clientId;
+            if (id == null || cancellation == null || channel == subscribedChannel || updatingSubscription) return;
+            updatingSubscription = true;
+            var cancellationToken = cancellation.Token;
+            var previous = subscribedChannel;
+            subscribedChannel = null;
+            try
+            {
+                if (previous != null) await SendSubscriptionAsync("/meta/unsubscribe", previous, id, cancellationToken);
+                if (channel != null)
+                {
+                    var reply = FirstReply(await SendSubscriptionAsync("/meta/subscribe", channel, id, cancellationToken), "/meta/subscribe");
+                    if (!IsSuccessful(reply)) Diagnostics.Info("Chat live updates were rejected for " + channel);
+                    else if (clientId == id) subscribedChannel = channel;
+                }
+            }
+            catch (Exception exception)
+            {
+                if (!cancellationToken.IsCancellationRequested) Diagnostics.Info("Chat live updates could not start (" + exception.GetType().Name + ")");
+            }
+            updatingSubscription = false;
+            // The user may have opened another chat, or live updates reconnected, while this was in flight.
+            if ((conversationChannel != channel || clientId != id) && clientId != null && conversationChannel != subscribedChannel) await UpdateConversationSubscriptionAsync();
+        }
+
+        private Task<JsonValue> SendSubscriptionAsync(string metaChannel, string subscription, string id, CancellationToken cancellationToken)
+        {
+            return SendAsync(new JsonObject
+            {
+                ["channel"] = JsonValue.CreateStringValue(metaChannel),
+                ["clientId"] = JsonValue.CreateStringValue(id),
+                ["subscription"] = JsonValue.CreateStringValue(subscription),
+                ["id"] = JsonValue.CreateStringValue(NextId()),
+                ["ext"] = Authentication()
+            }, cancellationToken);
+        }
+
+        public async Task SendTypingAsync()
+        {
+            var channel = subscribedChannel;
+            var id = clientId;
+            if (channel == null || id == null || cancellation == null) return;
+            try
+            {
+                await SendAsync(new JsonObject
+                {
+                    ["channel"] = JsonValue.CreateStringValue(channel),
+                    ["clientId"] = JsonValue.CreateStringValue(id),
+                    ["id"] = JsonValue.CreateStringValue(NextId()),
+                    ["data"] = new JsonObject
+                    {
+                        ["type"] = JsonValue.CreateStringValue("typing"),
+                        ["user_id"] = JsonValue.CreateStringValue(userId),
+                        ["started"] = JsonValue.CreateNumberValue(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())
+                    },
+                    ["ext"] = Authentication()
+                }, cancellation.Token);
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Info("Typing indicator could not be sent (" + exception.GetType().Name + ")");
             }
         }
 
@@ -108,13 +203,42 @@ namespace Group10
                     }
 
                     var data = item.ReadObject("data");
-                    var type = data == null ? null : data.ReadString("type", string.Empty);
-                    if (type != "line.create" && type != "direct_message.create") continue;
-                    var subject = data.ReadObject("subject");
-                    if (subject == null) continue;
-                    MessageReceived?.Invoke(this, JsonReader.ReadMessage(subject));
+                    if (data != null) Dispatch(item.ReadString("channel"), data);
                 }
                 if (reconnect) return;
+            }
+        }
+
+        private void Dispatch(string channel, JsonObject data)
+        {
+            var subject = data.ReadObject("subject");
+            switch (data.ReadString("type", string.Empty))
+            {
+                case "line.create":
+                case "direct_message.create":
+                    if (subject != null) MessageReceived?.Invoke(this, JsonReader.ReadMessage(subject));
+                    break;
+                case "message.update":
+                case "message.deleted":
+                    if (subject != null) MessageChanged?.Invoke(this, JsonReader.ReadMessage(subject));
+                    break;
+                case "favorite":
+                case "like.create":
+                case "like.delete":
+                    var line = subject.ReadObject("line");
+                    if (line != null) LikesChanged?.Invoke(this, JsonReader.ReadMessage(line));
+                    break;
+                case "typing":
+                    var typingUserId = data.ReadString("user_id");
+                    if (channel != null && channel == subscribedChannel && !string.IsNullOrEmpty(typingUserId) && typingUserId != userId)
+                    {
+                        Typing?.Invoke(this, typingUserId);
+                    }
+                    break;
+                case "read_receipt.create":
+                    var receipt = JsonReader.ReadReadReceipt(subject);
+                    if (receipt != null) ReadReceiptReceived?.Invoke(this, receipt);
+                    break;
             }
         }
 
@@ -169,6 +293,8 @@ namespace Group10
 
         public void Stop()
         {
+            clientId = null;
+            subscribedChannel = null;
             if (cancellation == null) return;
             cancellation.Cancel();
             cancellation.Dispose();

@@ -140,6 +140,7 @@ namespace Group10
         private bool isLikedByMe;
         private ImageSource avatar;
         private ImageSource image;
+        private string receiptText;
 
         public ChatMessage()
         {
@@ -170,9 +171,11 @@ namespace Group10
             get
             {
                 var local = CreatedAt.LocalDateTime;
-                return local.Date == DateTime.Now.Date ? local.ToString("h:mm tt") : local.ToString("MMM d, h:mm tt");
+                var text = local.Date == DateTime.Now.Date ? local.ToString("h:mm tt") : local.ToString("MMM d, h:mm tt");
+                return IsEdited ? text + " \u00B7 Edited" : text;
             }
         }
+        public bool IsEdited { get; set; }
         public string Initials { get { return ImageService.Initials(SenderName); } }
 
         public ImageSource Avatar
@@ -214,12 +217,52 @@ namespace Group10
             get { return (IsLikedByMe ? "\u2665" : "\u2661") + (LikeCount > 0 ? " " + LikeCount : string.Empty); }
         }
 
+        public string ReceiptText
+        {
+            get { return receiptText; }
+            set { if (SetProperty(ref receiptText, value)) OnPropertyChanged("ReceiptVisibility"); }
+        }
+
+        public Visibility ReceiptVisibility { get { return string.IsNullOrEmpty(ReceiptText) ? Visibility.Collapsed : Visibility.Visible; } }
+
+        public void SetLikes(IEnumerable<string> userIds, string currentUserId)
+        {
+            FavoritedBy.Clear();
+            FavoritedBy.AddRange(userIds);
+            ApplyCurrentUser(currentUserId);
+        }
+
+        // GroupMe message ids are numeric strings that increase over time.
+        public static int CompareIds(string first, string second)
+        {
+            first = first ?? string.Empty;
+            second = second ?? string.Empty;
+            return first.Length != second.Length ? first.Length.CompareTo(second.Length) : string.CompareOrdinal(first, second);
+        }
+
         public void ApplyCurrentUser(string currentUserId)
         {
             IsMine = !string.IsNullOrEmpty(currentUserId) && SenderId == currentUserId;
             IsLikedByMe = !string.IsNullOrEmpty(currentUserId) && FavoritedBy.Contains(currentUserId);
             LikeCount = FavoritedBy.Count;
         }
+    }
+
+    // Read receipts are not part of the documented public API; GroupMe only shares them for direct messages.
+    public sealed class ReadReceipt
+    {
+        public string ConversationId { get; set; }
+        public string MessageId { get; set; }
+        public string UserId { get; set; }
+    }
+
+    public sealed class DirectMessageList : List<ChatMessage>
+    {
+        public DirectMessageList(IEnumerable<ChatMessage> messages) : base(messages)
+        {
+        }
+
+        public ReadReceipt ReadReceipt { get; set; }
     }
 
     public sealed class VideoUpload
