@@ -1,0 +1,68 @@
+<Application
+    x:Class="Group10.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="Group10CanvasBrush" Color="#F3F6F8" />
+                    <SolidColorBrush x:Key="Group10SurfaceBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="Group10InsetBrush" Color="#F3F6F8" />
+                    <SolidColorBrush x:Key="Group10DividerBrush" Color="#DDE5EA" />
+                    <SolidColorBrush x:Key="Group10PrimaryTextBrush" Color="#1E2D35" />
+                    <SolidColorBrush x:Key="Group10SecondaryTextBrush" Color="#5A6B76" />
+                    <SolidColorBrush x:Key="Group10TertiaryTextBrush" Color="#7D8B94" />
+                    <SolidColorBrush x:Key="Group10AccentTextBrush" Color="#0B5C8E" />
+                    <SolidColorBrush x:Key="Group10ErrorTextBrush" Color="#B3261E" />
+                    <SolidColorBrush x:Key="Group10LikeBrush" Color="#D64566" />
+                    <SolidColorBrush x:Key="Group10BubbleBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="Group10MyBubbleBrush" Color="#DCEEFA" />
+                    <SolidColorBrush x:Key="Group10OverlayBrush" Color="#99000000" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="Group10CanvasBrush" Color="#111518" />
+                    <SolidColorBrush x:Key="Group10SurfaceBrush" Color="#1C2227" />
+                    <SolidColorBrush x:Key="Group10InsetBrush" Color="#0B0E10" />
+                    <SolidColorBrush x:Key="Group10DividerBrush" Color="#323C44" />
+                    <SolidColorBrush x:Key="Group10PrimaryTextBrush" Color="#EEF2F4" />
+                    <SolidColorBrush x:Key="Group10SecondaryTextBrush" Color="#B2BEC6" />
+                    <SolidColorBrush x:Key="Group10TertiaryTextBrush" Color="#8C9BA5" />
+                    <SolidColorBrush x:Key="Group10AccentTextBrush" Color="#7CC4F2" />
+                    <SolidColorBrush x:Key="Group10ErrorTextBrush" Color="#FF8A80" />
+                    <SolidColorBrush x:Key="Group10LikeBrush" Color="#FF7D99" />
+                    <SolidColorBrush x:Key="Group10BubbleBrush" Color="#252D33" />
+                    <SolidColorBrush x:Key="Group10MyBubbleBrush" Color="#174463" />
+                    <SolidColorBrush x:Key="Group10OverlayBrush" Color="#CC000000" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <!-- Brand colors are identical in both themes; text on them is always white. -->
+            <SolidColorBrush x:Key="Group10BlueBrush" Color="#1479B8" />
+            <SolidColorBrush x:Key="Group10DarkBlueBrush" Color="#0B5C8E" />
+            <SolidColorBrush x:Key="Group10OnAccentBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="Group10OnAccentSubtleBrush" Color="#DDEFFC" />
+            <SolidColorBrush x:Key="Group10AvatarPlaceholderBrush" Color="#8E9CA5" />
+
+            <Style x:Key="CommandGlyphButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="Foreground" Value="{StaticResource Group10OnAccentBrush}" />
+                <Setter Property="MinWidth" Value="44" />
+                <Setter Property="MinHeight" Value="44" />
+            </Style>
+            <Style x:Key="AccentButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="{StaticResource Group10BlueBrush}" />
+                <Setter Property="Foreground" Value="{StaticResource Group10OnAccentBrush}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+            <Style x:Key="SettingsHeaderStyle" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{ThemeResource Group10AccentTextBrush}" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="CharacterSpacing" Value="60" />
+                <Setter Property="Margin" Value="0,24,0,8" />
+            </Style>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

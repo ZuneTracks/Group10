@@ -1,0 +1,61 @@
+# Group10 Privacy Policy
+
+**Last updated: December 8, 2026**
+
+Group10 is an independent UWP client for accessing a user's GroupMe account on Windows 10 Mobile. It is not affiliated with, endorsed by, or operated by GroupMe, Microsoft, or any Microsoft subsidiaries.
+
+## Information Group10 accesses
+
+After the user signs in through GroupMe's OAuth page, Group10 receives a GroupMe access token. Group10 uses that token with the public GroupMe API only to perform actions initiated by the user. These include:
+
+- Reading the user's profile, groups, direct messages, and blocked users.
+- Sending messages, photos, and likes, and creating groups.
+- Inviting members to groups.
+- Updating the user's profile, profile photo, and SMS mode.
+- Blocking and unblocking users.
+
+Group10 never sees the user's GroupMe password; it is entered only on GroupMe's sign-in page.
+
+Group10 also uses the following Windows features, only when the user chooses to:
+
+- **Contacts:** The Windows contact picker opens when the user invites a contact to a group or starts a direct message. Group10 receives only the name and phone number of the contact the user selects, and sends them to GroupMe to deliver the invitation or message. Group10 does not read, store, or upload the user's address book.
+- **Photos:** When the user attaches a photo or changes a profile photo, the selected image is uploaded to GroupMe's image service. Group10 does not otherwise access the user's pictures.
+- **Maps:** Opening a shared location passes its coordinates to the Windows Maps app.
+
+## Storage and retention
+
+Group10 stores the following data in its private app storage:
+
+- The GroupMe access token in Windows PasswordVault.
+- The selected light or dark theme.
+- Your GroupMe user ID and the ID of the latest message in each chat, used by the background message check to recognize new messages.
+- A local diagnostics log of app errors and events. It may include group and user IDs, the app version, the Windows build, and the device manufacturer and model. It does not contain message text, passwords, or access tokens.
+
+Messages, group details, and images are loaded from GroupMe as needed and are not saved by Group10.
+
+Background message checks: when enabled in Profile & settings (on by default), Windows runs Group10 about every 15 minutes while it is closed. Group10 asks GroupMe for the chat list and any new messages, and shows new messages from other people as Windows notifications on the device. This goes directly between the device and GroupMe, with no Group10 server involved. Notification text stays in the Windows notification center until it is dismissed, the chat is opened, or the user signs out.
+
+Signing out removes the stored access token, the background check data and Group10's notifications, and the session data held in memory. The diagnostics log can be cleared from **Diagnostics & crash reports**. Uninstalling Group10 removes all of its local data. Messages, photos, and profile changes sent to GroupMe remain subject to the user's GroupMe account and the Microsoft Privacy Statement.
+
+## Information sent to third parties
+
+Group10 communicates directly with GroupMe's servers:
+
+- `oauth.groupme.com` for sign-in.
+- `api.groupme.com` for account, group, and message operations.
+- `image.groupme.com` for photo uploads.
+- `push.groupme.com` for live message updates.
+
+Profile pictures and shared images are downloaded from GroupMe's image servers.
+
+Group10 does not operate its own server, collect analytics, show advertising, sell personal information, or send GroupMe data to an independent Group10 service. The diagnostics log leaves the device only if the user chooses to copy or share it.
+
+GroupMe is a Microsoft service, so information sent to GroupMe is governed by the [Microsoft Privacy Statement](https://privacy.microsoft.com/privacystatement). Messages and photos the user sends are visible to the other members of that group or direct conversation.
+
+## Security
+
+Group10 uses the Windows PasswordVault and application-storage facilities available on the supported platform, and sends all GroupMe requests over HTTPS. The access token is sent to GroupMe only in a request header. No client secret is embedded, because GroupMe's sign-in returns the token directly to the app. As with any messaging client, users should protect their device and GroupMe account credentials.
+
+## Changes and contact
+
+This policy may be updated as Group10 changes. The current version is published in this repository. Questions or concerns can be submitted through the [Group10 issue tracker](https://github.com/ZuneTracks/Group10/issues).

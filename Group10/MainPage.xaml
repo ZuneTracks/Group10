@@ -1,0 +1,294 @@
+<Page
+    x:Class="Group10.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    NavigationCacheMode="Required"
+    Background="{ThemeResource Group10CanvasBrush}">
+    <Grid>
+        <Grid x:Name="AppShell" Visibility="Collapsed" SizeChanged="AppShell_SizeChanged">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="ListColumn" Width="320" />
+                <ColumnDefinition x:Name="ConversationColumn" Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Grid x:Name="ChatListPanel" Background="{ThemeResource Group10SurfaceBrush}" BorderBrush="{ThemeResource Group10DividerBrush}" BorderThickness="0,0,1,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="56" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid Background="{StaticResource Group10BlueBrush}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Chats" Margin="16,0" Foreground="{StaticResource Group10OnAccentBrush}" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Button x:Name="NewGroupButton" Grid.Column="1" Style="{StaticResource CommandGlyphButtonStyle}" ToolTipService.ToolTip="New group" Click="NewGroupButton_Click">
+                        <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" FontSize="18" />
+                    </Button>
+                    <Button x:Name="NewDirectMessageButton" Grid.Column="2" Style="{StaticResource CommandGlyphButtonStyle}" ToolTipService.ToolTip="New direct message" Click="NewDirectMessageButton_Click">
+                        <TextBlock Text="&#xE8BD;" FontFamily="Segoe MDL2 Assets" FontSize="18" />
+                    </Button>
+                    <Button x:Name="ProfileButton" Grid.Column="3" Style="{StaticResource CommandGlyphButtonStyle}" ToolTipService.ToolTip="Profile and settings" Click="ProfileButton_Click">
+                        <Grid Width="28" Height="28">
+                            <Ellipse Fill="White" Opacity="0.3" />
+                            <TextBlock x:Name="ProfileInitials" Foreground="{StaticResource Group10OnAccentBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Ellipse>
+                                <Ellipse.Fill>
+                                    <ImageBrush x:Name="ProfileAvatar" Stretch="UniformToFill" />
+                                </Ellipse.Fill>
+                            </Ellipse>
+                        </Grid>
+                    </Button>
+                </Grid>
+                <ListView x:Name="GroupsList" Grid.Row="1" SelectionChanged="GroupsList_SelectionChanged" IsItemClickEnabled="True" ItemClick="GroupsList_ItemClick" BorderThickness="0" Background="Transparent" Padding="0">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Padding" Value="0" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Padding="12,9">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="46" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Grid Width="44" Height="44" VerticalAlignment="Top">
+                                    <Ellipse Fill="{StaticResource Group10BlueBrush}" />
+                                    <TextBlock Text="{Binding Initials}" Foreground="{StaticResource Group10OnAccentBrush}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Ellipse>
+                                        <Ellipse.Fill>
+                                            <ImageBrush ImageSource="{Binding Avatar}" Stretch="UniformToFill" />
+                                        </Ellipse.Fill>
+                                    </Ellipse>
+                                </Grid>
+                                <StackPanel Grid.Column="1" Margin="10,1,8,0">
+                                    <TextBlock Text="{Binding Name}" Foreground="{ThemeResource Group10PrimaryTextBrush}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Subtitle}" Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="13" TextTrimming="CharacterEllipsis" MaxLines="1" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="{Binding LastActivityText}" Foreground="{ThemeResource Group10TertiaryTextBrush}" FontSize="11" Margin="0,3,0,0" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </Grid>
+
+            <Grid x:Name="ConversationPanel" Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="56" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid Background="{StaticResource Group10BlueBrush}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="ConversationBackButton" Style="{StaticResource CommandGlyphButtonStyle}" Visibility="Collapsed" ToolTipService.ToolTip="Back" Click="ConversationBackButton_Click">
+                        <TextBlock Text="&#xE72B;" FontFamily="Segoe MDL2 Assets" FontSize="16" />
+                    </Button>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
+                        <Grid Width="34" Height="34" Margin="0,0,10,0">
+                            <Ellipse Fill="White" Opacity="0.25" />
+                            <TextBlock x:Name="ConversationInitials" Foreground="{StaticResource Group10OnAccentBrush}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Ellipse>
+                                <Ellipse.Fill>
+                                    <ImageBrush x:Name="ConversationAvatar" Stretch="UniformToFill" />
+                                </Ellipse.Fill>
+                            </Ellipse>
+                        </Grid>
+                        <TextBlock x:Name="ConversationTitle" Text="Select a chat" Foreground="{StaticResource Group10OnAccentBrush}" FontWeight="SemiBold" FontSize="17" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Style="{StaticResource CommandGlyphButtonStyle}" ToolTipService.ToolTip="Load older messages" Click="LoadOlderMessagesButton_Click">
+                        <TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" FontSize="18" />
+                    </Button>
+                    <Button x:Name="AddGroupMemberButton" Grid.Column="3" Style="{StaticResource CommandGlyphButtonStyle}" ToolTipService.ToolTip="Invite a contact" Click="AddGroupMemberButton_Click">
+                        <TextBlock Text="&#xE8FA;" FontFamily="Segoe MDL2 Assets" FontSize="18" />
+                    </Button>
+                </Grid>
+                <ListView x:Name="MessagesList" Grid.Row="1" Padding="12,10" BorderThickness="0" Background="Transparent" SelectionMode="None" IsItemClickEnabled="False">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,0,0,12" HorizontalAlignment="{Binding BubbleAlignment}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid Width="36" Height="36" VerticalAlignment="Top" Margin="0,2,8,0" Visibility="{Binding SenderVisibility}">
+                                    <Ellipse Fill="{StaticResource Group10BlueBrush}" />
+                                    <TextBlock Text="{Binding Initials}" Foreground="{StaticResource Group10OnAccentBrush}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Ellipse>
+                                        <Ellipse.Fill>
+                                            <ImageBrush ImageSource="{Binding Avatar}" Stretch="UniformToFill" />
+                                        </Ellipse.Fill>
+                                    </Ellipse>
+                                </Grid>
+                                <StackPanel Grid.Column="1">
+                                    <StackPanel Orientation="Horizontal" Margin="2,0,4,3" Visibility="{Binding SenderVisibility}">
+                                        <TextBlock Text="{Binding SenderName}" Foreground="{ThemeResource Group10AccentTextBrush}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding ShortTimestamp}" Foreground="{ThemeResource Group10TertiaryTextBrush}" FontSize="11" Margin="8,2,0,0" />
+                                    </StackPanel>
+                                    <Grid HorizontalAlignment="Left">
+                                        <Border Background="{ThemeResource Group10BubbleBrush}" BorderBrush="{ThemeResource Group10DividerBrush}" BorderThickness="1" CornerRadius="8" Visibility="{Binding OtherBubbleVisibility}" />
+                                        <Border Background="{ThemeResource Group10MyBubbleBrush}" BorderBrush="{ThemeResource Group10DividerBrush}" BorderThickness="1" CornerRadius="8" Visibility="{Binding MyBubbleVisibility}" />
+                                        <StackPanel Margin="10,7">
+                                            <Image Source="{Binding Image}" Visibility="{Binding ImageVisibility}" MaxHeight="260" MaxWidth="260" Stretch="Uniform" HorizontalAlignment="Left" Margin="0,0,0,4" Tag="{Binding}" Tapped="MessageImage_Tapped" />
+                                            <TextBlock Text="{Binding Text}" Visibility="{Binding TextVisibility}" Foreground="{ThemeResource Group10PrimaryTextBrush}" TextWrapping="WrapWholeWords" IsTextSelectionEnabled="True" />
+                                            <HyperlinkButton Content="{Binding LocationText}" Foreground="{ThemeResource Group10AccentTextBrush}" Visibility="{Binding LocationVisibility}" Tag="{Binding}" Padding="0" Click="MessageLocation_Click" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <Button Content="{Binding LikeText}" Tag="{Binding}" Visibility="{Binding SenderVisibility}" Foreground="{ThemeResource Group10LikeBrush}" Background="Transparent" BorderThickness="0" FontSize="13" HorizontalAlignment="Left" Margin="0,2,0,0" Padding="4,0" MinHeight="0" Click="LikeMessageButton_Click" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <TextBlock x:Name="EmptyConversationText" Grid.Row="1" Text="Select a chat to start messaging." Foreground="{ThemeResource Group10SecondaryTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <StackPanel Grid.Row="2" Background="{ThemeResource Group10SurfaceBrush}" BorderBrush="{ThemeResource Group10DividerBrush}" BorderThickness="0,1,0,0" Padding="12,6,12,8">
+                    <TextBlock x:Name="ConversationStatusText" Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="11" TextTrimming="CharacterEllipsis" Margin="2,0,2,4" />
+                    <Grid x:Name="PendingPhotoPanel" Visibility="Collapsed" Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Image x:Name="PendingPhotoImage" Width="56" Height="56" Stretch="UniformToFill" />
+                        <TextBlock x:Name="PendingPhotoText" Grid.Column="1" Margin="10,0" Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <Button Grid.Column="2" Style="{StaticResource CommandGlyphButtonStyle}" Foreground="{ThemeResource Group10SecondaryTextBrush}" ToolTipService.ToolTip="Remove photo" Click="RemovePendingPhotoButton_Click">
+                            <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="14" />
+                        </Button>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="AttachPhotoButton" Style="{StaticResource CommandGlyphButtonStyle}" Foreground="{StaticResource Group10BlueBrush}" Margin="-8,0,4,0" ToolTipService.ToolTip="Attach a photo" Click="AttachPhotoButton_Click">
+                            <TextBlock Text="&#xE722;" FontFamily="Segoe MDL2 Assets" FontSize="20" />
+                        </Button>
+                        <TextBox x:Name="MessageBox" Grid.Column="1" PlaceholderText="Write a message" VerticalAlignment="Center" TextWrapping="Wrap" AcceptsReturn="False" MaxLength="1000" MaxHeight="120" />
+                        <Button x:Name="SendButton" Grid.Column="2" Margin="8,0,0,0" Background="{StaticResource Group10BlueBrush}" Foreground="{StaticResource Group10OnAccentBrush}" Content="SEND" FontWeight="SemiBold" Click="SendButton_Click" />
+                    </Grid>
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <Grid x:Name="AuthenticationPane" Background="{StaticResource Group10BlueBrush}" Padding="28">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <StackPanel Grid.Row="1" MaxWidth="360">
+                <Border Width="88" Height="88" CornerRadius="44" Background="White" HorizontalAlignment="Center">
+                    <TextBlock Text="#" Foreground="{StaticResource Group10BlueBrush}" FontSize="58" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock Text="Welcome to Group10" Foreground="{StaticResource Group10OnAccentBrush}" FontSize="28" FontWeight="SemiBold" TextAlignment="Center" Margin="0,22,0,8" />
+                <TextBlock Text="Your groups and messages stay connected wherever you use Group10." Foreground="#DDEFFC" FontSize="15" TextAlignment="Center" TextWrapping="Wrap" />
+                <Border Background="#1670A6" CornerRadius="6" Padding="16" Margin="0,28,0,18">
+                    <StackPanel>
+                        <TextBlock Text="Sign in securely" Foreground="{StaticResource Group10OnAccentBrush}" FontWeight="SemiBold" FontSize="16" />
+                        <TextBlock Text="Group10 opens GroupMe's secure authorization page only to verify your account. Your password is never entered into or stored by Group10." Foreground="#DDEFFC" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+                <Button x:Name="SignInButton" Content="CONTINUE WITH GROUPME" Background="White" Foreground="{StaticResource Group10DarkBlueBrush}" FontWeight="SemiBold" Height="46" Click="SignInButton_Click" />
+                <TextBlock x:Name="StatusText" Foreground="{StaticResource Group10OnAccentBrush}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Margin="12,14,12,0" />
+                <HyperlinkButton Content="Diagnostics" Foreground="#DDEFFC" FontSize="12" HorizontalAlignment="Center" Margin="0,10,0,0" Click="DiagnosticsButton_Click" />
+            </StackPanel>
+        </Grid>
+
+        <Grid x:Name="DirectMessagePane" Visibility="Collapsed" Background="{ThemeResource Group10OverlayBrush}" Padding="16,24" Tapped="OverlayBackdrop_Tapped">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" VerticalAlignment="Center">
+            <Border Background="{ThemeResource Group10SurfaceBrush}" CornerRadius="8" Padding="20,12,12,20" MaxWidth="360" HorizontalAlignment="Center" Tapped="OverlayCard_Tapped">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="New direct message" Foreground="{ThemeResource Group10PrimaryTextBrush}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Style="{StaticResource CommandGlyphButtonStyle}" Foreground="{ThemeResource Group10SecondaryTextBrush}" ToolTipService.ToolTip="Close" Click="CancelDirectMessageButton_Click">
+                            <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="16" />
+                        </Button>
+                    </Grid>
+                    <TextBlock Text="Choose a phone contact to label this chat, then enter that person's GroupMe user ID." Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,16" />
+                    <Button Content="CHOOSE PHONE CONTACT" Click="ChooseContactButton_Click" HorizontalAlignment="Left" />
+                    <TextBlock x:Name="SelectedContactText" Text="No phone contact selected" Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="13" TextTrimming="CharacterEllipsis" Margin="0,10,0,8" />
+                    <TextBox x:Name="DirectUserIdBox" PlaceholderText="GroupMe user ID" />
+                    <TextBlock Text="GroupMe does not provide a public contact directory, so the user ID is required to start a direct chat." Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,16" />
+                    <TextBlock x:Name="DirectMessageStatusText" Foreground="{ThemeResource Group10ErrorTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="CANCEL" Click="CancelDirectMessageButton_Click" />
+                        <Button Content="START CHAT" Background="{StaticResource Group10BlueBrush}" Foreground="{StaticResource Group10OnAccentBrush}" Margin="8,0,0,0" Click="StartDirectMessageButton_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            </ScrollViewer>
+        </Grid>
+
+        <Grid x:Name="CreateGroupPane" Visibility="Collapsed" Background="{ThemeResource Group10OverlayBrush}" Padding="16,24" Tapped="OverlayBackdrop_Tapped">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" VerticalAlignment="Center">
+            <Border Background="{ThemeResource Group10SurfaceBrush}" CornerRadius="8" Padding="20,12,12,20" MaxWidth="360" HorizontalAlignment="Center" Tapped="OverlayCard_Tapped">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Create a group" Foreground="{ThemeResource Group10PrimaryTextBrush}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Style="{StaticResource CommandGlyphButtonStyle}" Foreground="{ThemeResource Group10SecondaryTextBrush}" ToolTipService.ToolTip="Close" Click="CancelCreateGroupButton_Click">
+                            <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="16" />
+                        </Button>
+                    </Grid>
+                    <TextBlock Text="Start a new GroupMe conversation." Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="13" Margin="0,8,0,16" />
+                    <TextBox x:Name="GroupNameBox" PlaceholderText="Group name" />
+                    <TextBox x:Name="GroupDescriptionBox" PlaceholderText="Description (optional)" Margin="0,8,0,0" />
+                    <ToggleSwitch x:Name="GroupShareToggle" Header="Create a share link" Margin="0,12,0,12" />
+                    <TextBlock x:Name="CreateGroupStatusText" Foreground="{ThemeResource Group10ErrorTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="CANCEL" Click="CancelCreateGroupButton_Click" />
+                        <Button Content="CREATE" Background="{StaticResource Group10BlueBrush}" Foreground="{StaticResource Group10OnAccentBrush}" Margin="8,0,0,0" Click="CreateGroupButton_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            </ScrollViewer>
+        </Grid>
+
+        <Grid x:Name="DiagnosticsPane" Visibility="Collapsed" Background="{ThemeResource Group10OverlayBrush}" Padding="16">
+            <Grid Background="{ThemeResource Group10SurfaceBrush}" CornerRadius="8" Padding="16">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Diagnostics" Foreground="{ThemeResource Group10PrimaryTextBrush}" FontSize="22" FontWeight="SemiBold" />
+                    <TextBlock Text="Crashes and errors are recorded on this phone only. Share the log to send it for troubleshooting. It never contains your password or access token." Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,10" />
+                </StackPanel>
+                <ScrollViewer Grid.Row="1" Background="{ThemeResource Group10InsetBrush}" Padding="8" HorizontalScrollBarVisibility="Auto">
+                    <TextBlock x:Name="DiagnosticsLogText" Foreground="{ThemeResource Group10PrimaryTextBrush}" FontFamily="Consolas" FontSize="11" IsTextSelectionEnabled="True" />
+                </ScrollViewer>
+                <TextBlock x:Name="DiagnosticsStatusText" Grid.Row="2" Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" />
+                <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                    <Button Content="CLEAR" Click="ClearDiagnosticsButton_Click" />
+                    <Button Content="COPY" Margin="8,0,0,0" Click="CopyDiagnosticsButton_Click" />
+                    <Button Content="SHARE" Margin="8,0,0,0" Click="ShareDiagnosticsButton_Click" />
+                    <Button Content="CLOSE" Background="{StaticResource Group10BlueBrush}" Foreground="{StaticResource Group10OnAccentBrush}" Margin="8,0,0,0" Click="CloseDiagnosticsButton_Click" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Grid>
+</Page>

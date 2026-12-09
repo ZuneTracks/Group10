@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Group10 Privacy Policy</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.6; }
+    body { margin: 0; }
+    main, header, footer { box-sizing: border-box; max-width: 48rem; margin: auto; padding: 1.5rem; }
+    header { border-bottom: 1px solid #777; }
+    footer { border-top: 1px solid #777; }
+    a { color: #1479b8; }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="https://github.com/ZuneTracks/Group10">Group10</a>
+    <nav aria-label="Primary navigation">
+      <a href="privacy.html" aria-current="page">Privacy Policy</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Group10 Privacy Policy</h1>
+    <p><strong>Last updated: December 8, 2026</strong></p>
+    <p>Group10 is an independent UWP client for accessing a user's GroupMe account on Windows 10 Mobile. It is not affiliated with, endorsed by, or operated by GroupMe, Microsoft, or any Microsoft subsidiaries.</p>
+    <h2>Information Group10 accesses</h2>
+    <p>After the user signs in through GroupMe's OAuth page, Group10 receives a GroupMe access token. Group10 uses that token with the public GroupMe API only to perform actions initiated by the user. These include:</p>
+    <ul>
+      <li>Reading the user's profile, groups, direct messages, and blocked users.</li>
+      <li>Sending messages, photos, and likes, and creating groups.</li>
+      <li>Inviting members to groups.</li>
+      <li>Updating the user's profile, profile photo, and SMS mode.</li>
+      <li>Blocking and unblocking users.</li>
+    </ul>
+    <p>Group10 never sees the user's GroupMe password; it is entered only on GroupMe's sign-in page.</p>
+    <p>Group10 also uses the following Windows features, only when the user chooses to:</p>
+    <ul>
+      <li><strong>Contacts:</strong> The Windows contact picker opens when the user invites a contact to a group or starts a direct message. Group10 receives only the name and phone number of the contact the user selects, and sends them to GroupMe to deliver the invitation or message. Group10 does not read, store, or upload the user's address book.</li>
+      <li><strong>Photos:</strong> When the user attaches a photo or changes a profile photo, the selected image is uploaded to GroupMe's image service. Group10 does not otherwise access the user's pictures.</li>
+      <li><strong>Maps:</strong> Opening a shared location passes its coordinates to the Windows Maps app.</li>
+    </ul>
+    <h2>Storage and retention</h2>
+    <p>Group10 stores the following data in its private app storage:</p>
+    <ul>
+      <li>The GroupMe access token in Windows PasswordVault.</li>
+      <li>The selected light or dark theme.</li>
+      <li>Your GroupMe user ID and the ID of the latest message in each chat, used by the background message check to recognize new messages.</li>
+      <li>A local diagnostics log of app errors and events. It may include group and user IDs, the app version, the Windows build, and the device manufacturer and model. It does not contain message text, passwords, or access tokens.</li>
+    </ul>
+    <p>Messages, group details, and images are loaded from GroupMe as needed and are not saved by Group10.</p>
+    <p>Background message checks: when enabled in Profile &amp; settings (on by default), Windows runs Group10 about every 15 minutes while it is closed. Group10 asks GroupMe for the chat list and any new messages, and shows new messages from other people as Windows notifications on the device. This goes directly between the device and GroupMe, with no Group10 server involved. Notification text stays in the Windows notification center until it is dismissed, the chat is opened, or the user signs out.</p>
+    <p>Signing out removes the stored access token, the background check data and Group10's notifications, and the session data held in memory. The diagnostics log can be cleared from <strong>Diagnostics &amp; crash reports</strong>. Uninstalling Group10 removes all of its local data. Messages, photos, and profile changes sent to GroupMe remain subject to the user's GroupMe account and the Microsoft Privacy Statement.</p>
+    <h2>Information sent to third parties</h2>
+    <p>Group10 communicates directly with GroupMe's servers:</p>
+    <ul>
+      <li><code>oauth.groupme.com</code> for sign-in.</li>
+      <li><code>api.groupme.com</code> for account, group, and message operations.</li>
+      <li><code>image.groupme.com</code> for photo uploads.</li>
+      <li><code>push.groupme.com</code> for live message updates.</li>
+    </ul>
+    <p>Profile pictures and shared images are downloaded from GroupMe's image servers.</p>
+    <p>Group10 does not operate its own server, collect analytics, show advertising, sell personal information, or send GroupMe data to an independent Group10 service. The diagnostics log leaves the device only if the user chooses to copy or share it.</p>
+    <p>GroupMe is a Microsoft service, so information sent to GroupMe is governed by the <a href="https://privacy.microsoft.com/privacystatement">Microsoft Privacy Statement</a>. Messages and photos the user sends are visible to the other members of that group or direct conversation.</p>
+    <h2>Security</h2>
+    <p>Group10 uses the Windows PasswordVault and application-storage facilities available on the supported platform, and sends all GroupMe requests over HTTPS. The access token is sent to GroupMe only in a request header. No client secret is embedded, because GroupMe's sign-in returns the token directly to the app. As with any messaging client, users should protect their device and GroupMe account credentials.</p>
+    <h2>Changes and contact</h2>
+    <p>This policy may be updated as Group10 changes. The current version is published in this repository. Questions or concerns can be submitted through the <a href="https://github.com/ZuneTracks/Group10/issues">Group10 issue tracker</a>.</p>
+  </main>
+  <footer><p>Group10</p></footer>
+</body>
+</html>
