@@ -23,12 +23,17 @@ namespace Group10
     {
         private const string BaseAddress = "https://api.groupme.com/v3/";
         private const string ImageServiceAddress = "https://image.groupme.com/pictures";
+        // Not part of the documented public API; this is the service GroupMe's own apps use for videos.
+        private const string VideoServiceAddress = "https://video.groupme.com/transcode";
+        private static readonly TimeSpan VideoProcessingTimeout = TimeSpan.FromMinutes(10);
         private const int PageSize = 100;
         private readonly HttpClient client = new HttpClient();
+        private readonly HttpClient videoClient = new HttpClient { Timeout = TimeSpan.FromMinutes(15) };
 
         public GroupMeApiClient(string accessToken)
         {
             client.DefaultRequestHeaders.Add("X-Access-Token", accessToken);
+            videoClient.DefaultRequestHeaders.Add("X-Access-Token", accessToken);
         }
 
         public string CurrentUserId { get; private set; }
@@ -145,26 +150,26 @@ namespace Group10
             return ReadMessages(response.ReadObject("response") ?? response, "direct_messages");
         }
 
-        public async Task<ChatMessage> SendMessageAsync(string groupId, string text, string imageUrl = null)
+        public async Task<ChatMessage> SendMessageAsync(string groupId, string text, string imageUrl = null, VideoUpload video = null)
         {
             var message = new JsonObject
             {
                 ["source_guid"] = JsonValue.CreateStringValue(Guid.NewGuid().ToString()),
                 ["text"] = JsonValue.CreateStringValue(text ?? string.Empty),
-                ["attachments"] = ImageAttachments(imageUrl)
+                ["attachments"] = Attachments(imageUrl, video)
             };
             var payload = await PostAsync("groups/" + Uri.EscapeDataString(groupId) + "/messages", new JsonObject { ["message"] = message });
             return ReadSentMessage(payload, "message");
         }
 
-        public async Task<ChatMessage> SendDirectMessageAsync(string recipientId, string text, string imageUrl = null)
+        public async Task<ChatMessage> SendDirectMessageAsync(string recipientId, string text, string imageUrl = null, VideoUpload video = null)
         {
             var directMessage = new JsonObject
             {
                 ["source_guid"] = JsonValue.CreateStringValue(Guid.NewGuid().ToString()),
                 ["recipient_id"] = JsonValue.CreateStringValue(recipientId),
                 ["text"] = JsonValue.CreateStringValue(text ?? string.Empty),
-                ["attachments"] = ImageAttachments(imageUrl)
+                ["attachments"] = Attachments(imageUrl, video)
             };
             var payload = await PostAsync("direct_messages", new JsonObject { ["direct_message"] = directMessage });
             return ReadSentMessage(payload, "direct_message");
@@ -231,9 +236,63 @@ namespace Group10
             }
         }
 
-        private static JsonArray ImageAttachments(string imageUrl)
+        // Uploads a video to GroupMe's video service and waits until it has been transcoded.
+        // conversationId is the group id, or "userA+userB" for a direct chat.
+        public async Task<VideoUpload> UploadVideoAsync(System.IO.Stream video, string fileName, string contentType, string conversationId, Action onProcessing)
+        {
+            string statusUrl;
+            using (var form = new MultipartFormDataContent())
+            {
+                var file = new StreamContent(video);
+                file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(string.IsNullOrWhiteSpace(contentType) ? "video/mp4" : contentType);
+                form.Add(file, "file", string.IsNullOrWhiteSpace(fileName) ? "video.mp4" : fileName);
+                using (var request = new HttpRequestMessage(HttpMethod.Post, VideoServiceAddress) { Content = form })
+                {
+                    request.Headers.Add("X-Conversation-Id", conversationId);
+                    using (var response = await videoClient.SendAsync(request))
+                    {
+                        statusUrl = (await ReadResponseAsync(response)).ReadString("status_url");
+                        if (string.IsNullOrWhiteSpace(statusUrl)) throw new GroupMeApiException(response.StatusCode, "GroupMe did not accept the video.");
+                    }
+                }
+            }
+
+            onProcessing?.Invoke();
+            var deadline = DateTimeOffset.UtcNow + VideoProcessingTimeout;
+            while (DateTimeOffset.UtcNow < deadline)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(3));
+                using (var response = await videoClient.GetAsync(statusUrl))
+                {
+                    var status = await ReadResponseAsync(response) ?? new JsonObject();
+                    var state = status.ReadString("status", string.Empty);
+                    var url = status.ReadString("url");
+                    if (state == "complete" && !string.IsNullOrWhiteSpace(url))
+                    {
+                        return new VideoUpload { Url = url, PreviewUrl = status.ReadString("thumbnail_url") };
+                    }
+                    if (state.IndexOf("fail", StringComparison.OrdinalIgnoreCase) >= 0 || state.IndexOf("error", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        throw new GroupMeApiException(response.StatusCode, "GroupMe could not process the video.");
+                    }
+                }
+            }
+            throw new GroupMeApiException(HttpStatusCode.RequestTimeout, "GroupMe took too long to process the video.");
+        }
+
+        private static JsonArray Attachments(string imageUrl, VideoUpload video)
         {
             var attachments = new JsonArray();
+            if (video != null)
+            {
+                var attachment = new JsonObject
+                {
+                    ["type"] = JsonValue.CreateStringValue("video"),
+                    ["url"] = JsonValue.CreateStringValue(video.Url)
+                };
+                if (!string.IsNullOrWhiteSpace(video.PreviewUrl)) attachment["preview_url"] = JsonValue.CreateStringValue(video.PreviewUrl);
+                attachments.Add(attachment);
+            }
             if (!string.IsNullOrWhiteSpace(imageUrl))
             {
                 attachments.Add(new JsonObject

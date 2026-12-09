@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Windows.ApplicationModel.Contacts;
@@ -10,6 +11,7 @@ using Windows.Storage;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Media;
 
 namespace Group10
 {
@@ -27,7 +29,8 @@ namespace Group10
         private Uri mediaViewerUri;
         private bool isNarrow;
         private bool showingConversation;
-        private StorageFile pendingPhoto;
+        private StorageFile pendingAttachment;
+        private bool pendingAttachmentIsVideo;
         private readonly DispatcherTimer conversationRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
         private bool refreshingConversation;
 
@@ -325,22 +328,33 @@ namespace Group10
         {
             var group = GroupsList.SelectedItem as ChatGroup;
             var text = MessageBox.Text.Trim();
-            var photo = pendingPhoto;
-            if (group == null || api == null || (string.IsNullOrWhiteSpace(text) && photo == null)) return;
+            var attachment = pendingAttachment;
+            var isVideo = pendingAttachmentIsVideo;
+            if (group == null || api == null || (string.IsNullOrWhiteSpace(text) && attachment == null)) return;
             SendButton.IsEnabled = false;
-            AttachPhotoButton.IsEnabled = false;
+            AttachButton.IsEnabled = false;
             try
             {
                 string imageUrl = null;
-                if (photo != null)
+                VideoUpload video = null;
+                if (attachment != null && isVideo)
+                {
+                    SetStatus("Uploading video...");
+                    var conversationId = group.IsDirect ? JsonReader.DirectConversationId(currentUserId, group.DirectUserId) : group.Id;
+                    using (var stream = await attachment.OpenStreamForReadAsync())
+                    {
+                        video = await api.UploadVideoAsync(stream, attachment.Name, attachment.ContentType, conversationId, () => SetStatus("Processing video..."));
+                    }
+                }
+                else if (attachment != null)
                 {
                     SetStatus("Uploading photo...");
-                    imageUrl = await UploadPhotoAsync(photo);
+                    imageUrl = await UploadPhotoAsync(attachment);
                 }
 
                 var sent = group.IsDirect
-                    ? await api.SendDirectMessageAsync(group.DirectUserId, text, imageUrl)
-                    : await api.SendMessageAsync(group.Id, text, imageUrl);
+                    ? await api.SendDirectMessageAsync(group.DirectUserId, text, imageUrl, video)
+                    : await api.SendMessageAsync(group.Id, text, imageUrl, video);
                 MessageBox.Text = string.Empty;
                 if (sent != null)
                 {
@@ -351,7 +365,7 @@ namespace Group10
                 {
                     await RefreshOpenConversationAsync();
                 }
-                ClearPendingPhoto();
+                ClearPendingAttachment();
                 SetStatus(string.Empty);
             }
             catch (Exception exception)
@@ -362,39 +376,77 @@ namespace Group10
             finally
             {
                 SendButton.IsEnabled = true;
-                AttachPhotoButton.IsEnabled = true;
+                AttachButton.IsEnabled = true;
             }
         }
 
-        private async void AttachPhotoButton_Click(object sender, RoutedEventArgs e)
+        private async void AttachPhotoItem_Click(object sender, RoutedEventArgs e)
+        {
+            var file = await PickFileAsync(Windows.Storage.Pickers.PickerLocationId.PicturesLibrary, ".jpg", ".jpeg", ".png", ".gif", ".bmp");
+            if (file == null) return;
+
+            var preview = new Windows.UI.Xaml.Media.Imaging.BitmapImage { DecodePixelWidth = 112 };
+            using (var stream = await file.OpenReadAsync()) await preview.SetSourceAsync(stream);
+            ShowPendingAttachment(file, false, preview);
+        }
+
+        private async void AttachVideoItem_Click(object sender, RoutedEventArgs e)
+        {
+            var file = await PickFileAsync(Windows.Storage.Pickers.PickerLocationId.VideosLibrary, ".mp4", ".mov", ".m4v", ".3gp", ".wmv", ".avi");
+            if (file == null) return;
+
+            Windows.UI.Xaml.Media.Imaging.BitmapImage preview = null;
+            try
+            {
+                using (var thumbnail = await file.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.VideosView, 112))
+                {
+                    if (thumbnail != null)
+                    {
+                        preview = new Windows.UI.Xaml.Media.Imaging.BitmapImage();
+                        await preview.SetSourceAsync(thumbnail);
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Info("Video thumbnail unavailable: " + exception.Message);
+            }
+            ShowPendingAttachment(file, true, preview);
+        }
+
+        private static async Task<StorageFile> PickFileAsync(Windows.Storage.Pickers.PickerLocationId location, params string[] extensions)
         {
             var picker = new Windows.Storage.Pickers.FileOpenPicker
             {
-                SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.PicturesLibrary,
+                SuggestedStartLocation = location,
                 ViewMode = Windows.Storage.Pickers.PickerViewMode.Thumbnail
             };
-            foreach (var extension in new[] { ".jpg", ".jpeg", ".png", ".gif", ".bmp" }) picker.FileTypeFilter.Add(extension);
-            var file = await picker.PickSingleFileAsync();
-            if (file == null) return;
-
-            pendingPhoto = file;
-            var preview = new Windows.UI.Xaml.Media.Imaging.BitmapImage { DecodePixelWidth = 112 };
-            using (var stream = await file.OpenReadAsync()) await preview.SetSourceAsync(stream);
-            PendingPhotoImage.Source = preview;
-            PendingPhotoText.Text = file.Name;
-            PendingPhotoPanel.Visibility = Visibility.Visible;
+            foreach (var extension in extensions) picker.FileTypeFilter.Add(extension);
+            return await picker.PickSingleFileAsync();
         }
 
-        private void RemovePendingPhotoButton_Click(object sender, RoutedEventArgs e)
+        private void ShowPendingAttachment(StorageFile file, bool isVideo, ImageSource preview)
         {
-            ClearPendingPhoto();
+            pendingAttachment = file;
+            pendingAttachmentIsVideo = isVideo;
+            PendingAttachmentImage.Source = preview;
+            PendingVideoBadge.Visibility = isVideo ? Visibility.Visible : Visibility.Collapsed;
+            PendingAttachmentText.Text = file.Name;
+            PendingAttachmentPanel.Visibility = Visibility.Visible;
         }
 
-        private void ClearPendingPhoto()
+        private void RemovePendingAttachmentButton_Click(object sender, RoutedEventArgs e)
         {
-            pendingPhoto = null;
-            PendingPhotoImage.Source = null;
-            PendingPhotoPanel.Visibility = Visibility.Collapsed;
+            ClearPendingAttachment();
+        }
+
+        private void ClearPendingAttachment()
+        {
+            pendingAttachment = null;
+            pendingAttachmentIsVideo = false;
+            PendingAttachmentImage.Source = null;
+            PendingVideoBadge.Visibility = Visibility.Collapsed;
+            PendingAttachmentPanel.Visibility = Visibility.Collapsed;
         }
 
         private async Task<string> UploadPhotoAsync(StorageFile file)

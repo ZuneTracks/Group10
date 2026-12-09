@@ -222,6 +222,12 @@ namespace Group10
         }
     }
 
+    public sealed class VideoUpload
+    {
+        public string Url { get; set; }
+        public string PreviewUrl { get; set; }
+    }
+
     public sealed class GroupMeUser
     {
         public string Id { get; set; }

@@ -20,6 +20,7 @@ Group10 also uses the following Windows features, only when the user chooses to:
 
 - **Contacts:** The Windows contact picker opens when the user invites a contact to a group or starts a direct message. Group10 receives only the name and phone number of the contact the user selects, and sends them to GroupMe to deliver the invitation or message. Group10 does not read, store, or upload the user's address book.
 - **Photos:** When the user attaches a photo or changes a profile photo, the selected image is uploaded to GroupMe's image service. Group10 does not otherwise access the user's pictures.
+- **Videos:** When the user attaches a video, the selected file is uploaded to GroupMe's video service for processing and sharing. Group10 does not otherwise access the user's videos.
 - **Maps:** Opening a shared location passes its coordinates to the Windows Maps app.
 
 ## Storage and retention
@@ -44,6 +45,7 @@ Group10 communicates directly with GroupMe's servers:
 - `oauth.groupme.com` for sign-in.
 - `api.groupme.com` for account, group, and message operations.
 - `image.groupme.com` for photo uploads.
+- `video.groupme.com` for video uploads.
 - `push.groupme.com` for live message updates.
 
 Profile pictures and shared images are downloaded from GroupMe's image servers.

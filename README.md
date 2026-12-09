@@ -11,7 +11,7 @@ Group10 is a native UWP app targeting Windows 10 Mobile build 15063 (Creators Up
 **Chats**
 - Groups and direct messages together in one chat list, sorted by latest activity
 - Read and send messages, and scroll back through older messages
-- Share photos from the phone through GroupMe's image service
+- Share photos from the phone through GroupMe's image service, and videos through GroupMe's video service
 - Like and unlike messages, with like counts
 - View shared photos (pinch or double-tap to zoom) and play videos in a built-in viewer; open shared locations in Maps
 - Sent messages appear immediately, and the open chat refreshes automatically
@@ -43,7 +43,7 @@ GroupMe's public API has no Windows push notification (WNS) support. Group10 use
 
 There are no delivered/read receipts, because the public API doesn't provide them.
 
-Sending videos isn't supported either: the public API only lets messages attach photos from GroupMe's image service. Videos that others send can still be played in the app.
+Video sending is the one exception to using only the documented API. It uses the video service GroupMe's own apps use (`video.groupme.com`, described in the community [OpenGM docs](https://groupme-js.github.io/GroupMeCommunityDocs/api/uploads/video/)). GroupMe could change it without notice.
 
 ## Requirements
 
