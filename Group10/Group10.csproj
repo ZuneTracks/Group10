@@ -27,13 +27,18 @@
     <Platforms>ARM;x64</Platforms>
     <PlatformTarget>ARM</PlatformTarget>
     <AppxPackage>true</AppxPackage>
-    <AppxBundle>Never</AppxBundle>
-    <AppxBundlePlatforms>ARM|x64</AppxBundlePlatforms>
+    <AppxBundle>Always</AppxBundle>
+    <AppxBundlePlatforms>x64|arm</AppxBundlePlatforms>
     <GenerateAppInstallerFile>False</GenerateAppInstallerFile>
     <PackageCertificateKeyFile>Group10_DevelopmentKey.pfx</PackageCertificateKeyFile>
-    <PackageCertificateThumbprint>50A69FDCF2A04E0A1D0873D332775307E30B10A8</PackageCertificateThumbprint>
+    <PackageCertificateThumbprint>
+    </PackageCertificateThumbprint>
     <RuntimeIdentifiers>win10;win10-arm;win10-arm-aot;win10-x64;win10-x64-aot</RuntimeIdentifiers>
     <GenerateTemporaryStoreCertificate>True</GenerateTemporaryStoreCertificate>
+    <AppxPackageSigningTimestampDigestAlgorithm>SHA256</AppxPackageSigningTimestampDigestAlgorithm>
+    <AppxAutoIncrementPackageRevision>False</AppxAutoIncrementPackageRevision>
+    <GenerateTestArtifacts>True</GenerateTestArtifacts>
+    <HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">
     <DebugSymbols>true</DebugSymbols>
@@ -175,12 +180,12 @@
     <Compile Include="TokenStore.cs" />
     <Compile Include="BackgroundSync.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Content Include="Properties\Default.rd.xml" />
     <ApplicationDefinition Include="App.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </ApplicationDefinition>
     <Page Include="MainPage.xaml">
-    <Content Include="Properties\Default.rd.xml" />
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
