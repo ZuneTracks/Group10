@@ -43,6 +43,8 @@ GroupMe's public API has no Windows push notification (WNS) support. Group10 use
 
 There are no delivered/read receipts, because the public API doesn't provide them.
 
+Sending videos isn't supported either: the public API only lets messages attach photos from GroupMe's image service. Videos that others send can still be played in the app.
+
 ## Requirements
 
 - Visual Studio 2017 with the Universal Windows Platform workload
