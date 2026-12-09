@@ -190,12 +190,18 @@ namespace Group10
 
         public Task LikeMessageAsync(string conversationId, string messageId)
         {
-            return PostAsync("messages/" + Uri.EscapeDataString(conversationId) + "/" + Uri.EscapeDataString(messageId) + "/like", null);
+            return PostAsync(LikePath(conversationId, messageId) + "/like", null);
         }
 
         public Task UnlikeMessageAsync(string conversationId, string messageId)
         {
-            return PostAsync("messages/" + Uri.EscapeDataString(conversationId) + "/" + Uri.EscapeDataString(messageId) + "/unlike", null);
+            return PostAsync(LikePath(conversationId, messageId) + "/unlike", null);
+        }
+
+        // Direct message conversation ids are "userA+userB"; GroupMe returns 404 unless the "+" is sent literally.
+        private static string LikePath(string conversationId, string messageId)
+        {
+            return "messages/" + Uri.EscapeDataString(conversationId).Replace("%2B", "+") + "/" + Uri.EscapeDataString(messageId);
         }
 
         public Task AddMemberByPhoneAsync(string groupId, string nickname, string phoneNumber)
