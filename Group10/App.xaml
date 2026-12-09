@@ -43,6 +43,9 @@
             <SolidColorBrush x:Key="Group10OnAccentBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="Group10OnAccentSubtleBrush" Color="#DDEFFC" />
             <SolidColorBrush x:Key="Group10AvatarPlaceholderBrush" Color="#8E9CA5" />
+            <!-- Photos and videos are shown on black in both themes. -->
+            <SolidColorBrush x:Key="Group10MediaBackdropBrush" Color="#000000" />
+            <SolidColorBrush x:Key="Group10MediaToolbarBrush" Color="#99000000" />
 
             <Style x:Key="CommandGlyphButtonStyle" TargetType="Button">
                 <Setter Property="Background" Value="Transparent" />

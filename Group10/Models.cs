@@ -155,6 +155,8 @@ namespace Group10
         public string AvatarUrl { get; set; }
         public string Text { get; set; }
         public string ImageUrl { get; set; }
+        public string VideoUrl { get; set; }
+        public string VideoPreviewUrl { get; set; }
         public string LocationName { get; set; }
         public double? Latitude { get; set; }
         public double? Longitude { get; set; }
@@ -180,12 +182,14 @@ namespace Group10
 
         public ImageSource Image
         {
-            get { return image ?? (image = ImageService.Large(ImageUrl)); }
+            get { return image ?? (image = ImageService.Large(ImageUrl ?? VideoPreviewUrl)); }
         }
 
         public bool HasText { get { return !string.IsNullOrWhiteSpace(Text); } }
         public Visibility TextVisibility { get { return HasText ? Visibility.Visible : Visibility.Collapsed; } }
-        public Visibility ImageVisibility { get { return string.IsNullOrWhiteSpace(ImageUrl) ? Visibility.Collapsed : Visibility.Visible; } }
+        public bool HasVideo { get { return !string.IsNullOrWhiteSpace(VideoUrl); } }
+        public Visibility ImageVisibility { get { return string.IsNullOrWhiteSpace(ImageUrl) && !HasVideo ? Visibility.Collapsed : Visibility.Visible; } }
+        public Visibility VideoVisibility { get { return HasVideo ? Visibility.Visible : Visibility.Collapsed; } }
         public Visibility LocationVisibility { get { return Latitude.HasValue && Longitude.HasValue ? Visibility.Visible : Visibility.Collapsed; } }
         public Visibility SenderVisibility { get { return IsSystem ? Visibility.Collapsed : Visibility.Visible; } }
         public string LocationText { get { return "\uD83D\uDCCD " + (string.IsNullOrWhiteSpace(LocationName) ? "Shared location" : LocationName); } }

@@ -13,7 +13,7 @@ Group10 is a native UWP app targeting Windows 10 Mobile build 15063 (Creators Up
 - Read and send messages, and scroll back through older messages
 - Share photos from the phone through GroupMe's image service
 - Like and unlike messages, with like counts
-- View shared photos and locations
+- View shared photos (pinch or double-tap to zoom) and play videos in a built-in viewer; open shared locations in Maps
 - Sent messages appear immediately, and the open chat refreshes automatically
 
 **Groups and people**

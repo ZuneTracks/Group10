@@ -70,6 +70,13 @@ namespace Group10
                     case "image":
                         if (message.ImageUrl == null) message.ImageUrl = attachment.ReadString("url");
                         break;
+                    case "video":
+                        if (message.VideoUrl == null)
+                        {
+                            message.VideoUrl = attachment.ReadString("url");
+                            message.VideoPreviewUrl = attachment.ReadString("preview_url");
+                        }
+                        break;
                     case "location":
                         message.LocationName = attachment.ReadString("name");
                         if (attachment.ReadString("lat") != null && attachment.ReadString("lng") != null)
@@ -81,7 +88,7 @@ namespace Group10
                 }
             }
 
-            if (string.IsNullOrWhiteSpace(message.Text) && message.ImageUrl == null && !message.Latitude.HasValue)
+            if (string.IsNullOrWhiteSpace(message.Text) && message.ImageUrl == null && message.VideoUrl == null && !message.Latitude.HasValue)
             {
                 message.Text = DescribeAttachments(value.ReadArray("attachments"));
             }

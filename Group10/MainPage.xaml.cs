@@ -23,6 +23,8 @@ namespace Group10
         private PushClient push;
         private string currentUserId;
         private bool initialized;
+        private Windows.Media.Playback.MediaPlayer mediaViewerPlayer;
+        private Uri mediaViewerUri;
         private bool isNarrow;
         private bool showingConversation;
         private StorageFile pendingPhoto;
@@ -95,6 +97,7 @@ namespace Group10
         {
             base.OnNavigatedFrom(e);
             SystemNavigationManager.GetForCurrentView().BackRequested -= MainPage_BackRequested;
+            CloseMediaViewer();
         }
 
         private void OpenConversation(ChatGroup conversation)
@@ -273,7 +276,8 @@ namespace Group10
         private void MainPage_BackRequested(object sender, BackRequestedEventArgs e)
         {
             if (e.Handled) return;
-            if (DiagnosticsPane.Visibility == Visibility.Visible) DiagnosticsPane.Visibility = Visibility.Collapsed;
+            if (MediaViewerPane.Visibility == Visibility.Visible) CloseMediaViewer();
+            else if (DiagnosticsPane.Visibility == Visibility.Visible) DiagnosticsPane.Visibility = Visibility.Collapsed;
             else if (DirectMessagePane.Visibility == Visibility.Visible) DirectMessagePane.Visibility = Visibility.Collapsed;
             else if (CreateGroupPane.Visibility == Visibility.Visible) CreateGroupPane.Visibility = Visibility.Collapsed;
             else if (isNarrow && showingConversation) ShowChatList();
@@ -424,11 +428,124 @@ namespace Group10
             }
         }
 
-        private async void MessageImage_Tapped(object sender, Windows.UI.Xaml.Input.TappedRoutedEventArgs e)
+        private void MessageImage_Tapped(object sender, Windows.UI.Xaml.Input.TappedRoutedEventArgs e)
         {
             var message = (sender as FrameworkElement)?.Tag as ChatMessage;
+            if (message == null) return;
             Uri uri;
-            if (message != null && Uri.TryCreate(message.ImageUrl, UriKind.Absolute, out uri)) await Windows.System.Launcher.LaunchUriAsync(uri);
+            if (message.HasVideo && Uri.TryCreate(message.VideoUrl, UriKind.Absolute, out uri)) ShowVideo(uri);
+            else if (Uri.TryCreate(message.ImageUrl, UriKind.Absolute, out uri)) ShowImage(uri);
+        }
+
+        private void ShowImage(Uri uri)
+        {
+            PrepareMediaViewer(uri);
+            MediaViewerScroller.Visibility = Visibility.Visible;
+            MediaViewerScroller.ChangeView(0, 0, 1f, true);
+            FitMediaViewerImage();
+            var bitmap = new Windows.UI.Xaml.Media.Imaging.BitmapImage();
+            bitmap.ImageOpened += (s, a) => MediaViewerProgress.IsActive = false;
+            bitmap.ImageFailed += (s, a) =>
+            {
+                Diagnostics.Info("Photo could not be opened: " + a.ErrorMessage);
+                ShowMediaViewerError("This photo could not be loaded.");
+            };
+            bitmap.UriSource = uri;
+            MediaViewerImage.Source = bitmap;
+        }
+
+        private void ShowVideo(Uri uri)
+        {
+            PrepareMediaViewer(uri);
+            if (mediaViewerPlayer == null)
+            {
+                mediaViewerPlayer = new Windows.Media.Playback.MediaPlayer { AutoPlay = true };
+                mediaViewerPlayer.MediaOpened += (s, a) => RunOnUi(() => MediaViewerProgress.IsActive = false);
+                mediaViewerPlayer.MediaFailed += (s, a) => RunOnUi(() =>
+                {
+                    if (MediaViewerPane.Visibility != Visibility.Visible) return;
+                    Diagnostics.Info("Video could not be played: " + a.Error + " " + a.ErrorMessage);
+                    ShowMediaViewerError("This video could not be played. Try opening it in the browser.");
+                });
+                MediaViewerVideo.SetMediaPlayer(mediaViewerPlayer);
+            }
+            MediaViewerVideo.Visibility = Visibility.Visible;
+            mediaViewerPlayer.Source = Windows.Media.Core.MediaSource.CreateFromUri(uri);
+        }
+
+        private void PrepareMediaViewer(Uri uri)
+        {
+            StopMediaViewerVideo();
+            mediaViewerUri = uri;
+            MediaViewerImage.Source = null;
+            MediaViewerScroller.Visibility = Visibility.Collapsed;
+            MediaViewerVideo.Visibility = Visibility.Collapsed;
+            MediaViewerErrorText.Visibility = Visibility.Collapsed;
+            MediaViewerProgress.IsActive = true;
+            MediaViewerPane.Visibility = Visibility.Visible;
+        }
+
+        private void ShowMediaViewerError(string text)
+        {
+            MediaViewerProgress.IsActive = false;
+            MediaViewerErrorText.Text = text;
+            MediaViewerErrorText.Visibility = Visibility.Visible;
+        }
+
+        private void CloseMediaViewer()
+        {
+            StopMediaViewerVideo();
+            MediaViewerImage.Source = null;
+            MediaViewerProgress.IsActive = false;
+            MediaViewerPane.Visibility = Visibility.Collapsed;
+        }
+
+        private void StopMediaViewerVideo()
+        {
+            if (mediaViewerPlayer == null) return;
+            mediaViewerPlayer.Pause();
+            mediaViewerPlayer.Source = null;
+        }
+
+        private void RunOnUi(Action action)
+        {
+            var ignored = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () => action());
+        }
+
+        private void FitMediaViewerImage()
+        {
+            if (MediaViewerScroller.ViewportWidth <= 0) return;
+            MediaViewerImage.Width = MediaViewerScroller.ViewportWidth;
+            MediaViewerImage.Height = MediaViewerScroller.ViewportHeight;
+        }
+
+        private void MediaViewerScroller_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            FitMediaViewerImage();
+        }
+
+        private void MediaViewerImage_DoubleTapped(object sender, Windows.UI.Xaml.Input.DoubleTappedRoutedEventArgs e)
+        {
+            if (MediaViewerScroller.ZoomFactor > 1.05f)
+            {
+                MediaViewerScroller.ChangeView(0, 0, 1f);
+                return;
+            }
+            var point = e.GetPosition(MediaViewerImage);
+            const float zoom = 2.5f;
+            MediaViewerScroller.ChangeView(point.X * zoom - MediaViewerScroller.ViewportWidth / 2, point.Y * zoom - MediaViewerScroller.ViewportHeight / 2, zoom);
+        }
+
+        private void CloseMediaViewerButton_Click(object sender, RoutedEventArgs e)
+        {
+            CloseMediaViewer();
+        }
+
+        private async void OpenMediaInBrowserButton_Click(object sender, RoutedEventArgs e)
+        {
+            var uri = mediaViewerUri;
+            CloseMediaViewer();
+            if (uri != null) await Windows.System.Launcher.LaunchUriAsync(uri);
         }
 
         private async void MessageLocation_Click(object sender, RoutedEventArgs e)

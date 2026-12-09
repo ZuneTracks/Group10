@@ -143,7 +143,12 @@
                                         <Border Background="{ThemeResource Group10BubbleBrush}" BorderBrush="{ThemeResource Group10DividerBrush}" BorderThickness="1" CornerRadius="8" Visibility="{Binding OtherBubbleVisibility}" />
                                         <Border Background="{ThemeResource Group10MyBubbleBrush}" BorderBrush="{ThemeResource Group10DividerBrush}" BorderThickness="1" CornerRadius="8" Visibility="{Binding MyBubbleVisibility}" />
                                         <StackPanel Margin="10,7">
-                                            <Image Source="{Binding Image}" Visibility="{Binding ImageVisibility}" MaxHeight="260" MaxWidth="260" Stretch="Uniform" HorizontalAlignment="Left" Margin="0,0,0,4" Tag="{Binding}" Tapped="MessageImage_Tapped" />
+                                            <Grid Visibility="{Binding ImageVisibility}" HorizontalAlignment="Left" Margin="0,0,0,4" MinWidth="120" MinHeight="80" Tag="{Binding}" Tapped="MessageImage_Tapped">
+                                                <Image Source="{Binding Image}" MaxHeight="260" MaxWidth="260" Stretch="Uniform" />
+                                                <Border Visibility="{Binding VideoVisibility}" Background="{StaticResource Group10MediaToolbarBrush}" Width="48" Height="48" CornerRadius="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                    <FontIcon Glyph="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="20" Foreground="{StaticResource Group10OnAccentBrush}" Margin="3,0,0,0" />
+                                                </Border>
+                                            </Grid>
                                             <TextBlock Text="{Binding Text}" Visibility="{Binding TextVisibility}" Foreground="{ThemeResource Group10PrimaryTextBrush}" TextWrapping="WrapWholeWords" IsTextSelectionEnabled="True" />
                                             <HyperlinkButton Content="{Binding LocationText}" Foreground="{ThemeResource Group10AccentTextBrush}" Visibility="{Binding LocationVisibility}" Tag="{Binding}" Padding="0" Click="MessageLocation_Click" />
                                         </StackPanel>
@@ -288,6 +293,24 @@
                     <Button Content="SHARE" Margin="8,0,0,0" Click="ShareDiagnosticsButton_Click" />
                     <Button Content="CLOSE" Background="{StaticResource Group10BlueBrush}" Foreground="{StaticResource Group10OnAccentBrush}" Margin="8,0,0,0" Click="CloseDiagnosticsButton_Click" />
                 </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!-- Full-screen viewer for photos and videos sent in chat. -->
+        <Grid x:Name="MediaViewerPane" Visibility="Collapsed" Background="{StaticResource Group10MediaBackdropBrush}">
+            <ScrollViewer x:Name="MediaViewerScroller" ZoomMode="Enabled" MinZoomFactor="1" MaxZoomFactor="6" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Auto" VerticalScrollMode="Auto" SizeChanged="MediaViewerScroller_SizeChanged">
+                <Image x:Name="MediaViewerImage" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" DoubleTapped="MediaViewerImage_DoubleTapped" />
+            </ScrollViewer>
+            <MediaPlayerElement x:Name="MediaViewerVideo" Visibility="Collapsed" AreTransportControlsEnabled="True" Stretch="Uniform" />
+            <ProgressRing x:Name="MediaViewerProgress" Foreground="{StaticResource Group10OnAccentBrush}" Width="40" Height="40" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <TextBlock x:Name="MediaViewerErrorText" Visibility="Collapsed" Foreground="{StaticResource Group10OnAccentBrush}" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" />
+            <Grid Background="{StaticResource Group10MediaToolbarBrush}" VerticalAlignment="Top">
+                <Button Style="{StaticResource CommandGlyphButtonStyle}" HorizontalAlignment="Left" ToolTipService.ToolTip="Close" AutomationProperties.Name="Close" Click="CloseMediaViewerButton_Click">
+                    <FontIcon Glyph="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="16" />
+                </Button>
+                <Button Style="{StaticResource CommandGlyphButtonStyle}" HorizontalAlignment="Right" ToolTipService.ToolTip="Open in browser" AutomationProperties.Name="Open in browser" Click="OpenMediaInBrowserButton_Click">
+                    <FontIcon Glyph="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="16" />
+                </Button>
             </Grid>
         </Grid>
 
