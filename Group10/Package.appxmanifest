@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" IgnorableNamespaces="uap mp">
-  <Identity Name="ZuneTracks.Group10" Publisher="CN=3ED86B18-5F5F-4AE0-AA9C-697B841F55A7" Version="1.0.9.0" />
+  <Identity Name="ZuneTracks.Group10" Publisher="CN=3ED86B18-5F5F-4AE0-AA9C-697B841F55A7" Version="1.1.0.0" />
   <mp:PhoneIdentity PhoneProductId="1831552b-7d7d-480c-95d6-b761a541c2d8" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
   <Properties>
     <DisplayName>Group10</DisplayName>
