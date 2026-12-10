@@ -170,6 +170,7 @@
     <Compile Include="Diagnostics.cs" />
     <Compile Include="GroupMeApiClient.cs" />
     <Compile Include="JsonReader.cs" />
+    <Compile Include="LiveTile.cs" />
     <Compile Include="MainPage.xaml.cs" />
     <Compile Include="Models.cs" />
     <Compile Include="ProfilePage.xaml.cs">

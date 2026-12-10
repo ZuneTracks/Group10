@@ -39,6 +39,7 @@ namespace Group10
         private DateTimeOffset lastTypingSent;
         private string typingUserId;
         private string lastReadReceiptSent;
+        private string lastTileMessageId;
         private ChatMessage seenMessage;
 
         public MainPage()
@@ -281,7 +282,9 @@ namespace Group10
 
         private void GroupsList_ItemClick(object sender, ItemClickEventArgs e)
         {
-            if (e.ClickedItem == GroupsList.SelectedItem) ShowConversation();
+            if (e.ClickedItem != GroupsList.SelectedItem) return;
+            BackgroundSync.ClearToasts((ChatGroup)e.ClickedItem);
+            ShowConversation();
         }
 
         private void ConversationBackButton_Click(object sender, RoutedEventArgs e)
@@ -730,6 +733,7 @@ namespace Group10
                 }
 
                 if (conversation != null) UpdateConversationPreview(conversation, message);
+                UpdateTileForMessage(conversation, message, selected == conversation && (!isNarrow || showingConversation));
 
                 if (selected != null && selected == conversation && AddMessage(message))
                 {
@@ -738,6 +742,20 @@ namespace Group10
                     if (!message.IsMine) SendReadReceipt(selected);
                 }
             });
+        }
+
+        // Shows a received message on the Start tile; chats that aren't open also add to the badge.
+        private void UpdateTileForMessage(ChatGroup conversation, ChatMessage message, bool isOpen)
+        {
+            if (conversation == null || message.IsSystem || string.IsNullOrEmpty(message.Id) || message.Id == lastTileMessageId) return;
+            if (string.Equals(message.SenderId, currentUserId, StringComparison.Ordinal)) return;
+            lastTileMessageId = message.Id;
+            var text = string.IsNullOrWhiteSpace(message.Text) ? "Sent an attachment" : message.Text;
+            LiveTile.ShowMessage(conversation.Name, conversation.IsDirect ? text : message.SenderName + ": " + text);
+            if (isOpen) return;
+            LiveTile.AddUnread(conversation.Id, 1);
+            // Already counted here, so the background check shouldn't count it again.
+            BackgroundSync.MarkSeen(conversation, message.Id);
         }
 
         private async void Push_MessageChanged(object sender, ChatMessage message)

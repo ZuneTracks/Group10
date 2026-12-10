@@ -97,6 +97,7 @@ namespace Group10
             ApplicationData.Current.LocalSettings.Values.Remove(UserIdKey);
             ApplicationData.Current.LocalSettings.DeleteContainer(SeenContainer);
             ToastNotificationManager.History.Clear();
+            LiveTile.Clear();
         }
 
         // Records what the user has already seen in the app so it isn't toasted later.
@@ -118,6 +119,7 @@ namespace Group10
 
         public static void ClearToasts(ChatGroup conversation)
         {
+            LiveTile.ClearUnread(conversation.Id);
             try
             {
                 ToastNotificationManager.History.Remove(conversation.Id, ToastGroup);
@@ -162,6 +164,8 @@ namespace Group10
                 var conversations = (await groupsTask).Concat(await chatsTask).ToList();
                 var seen = Seen();
                 var changedGroups = new List<KeyValuePair<ChatGroup, string>>();
+                string tileTitle = null, tileBody = null;
+                var tileTime = DateTimeOffset.MinValue;
 
                 foreach (var conversation in conversations)
                 {
@@ -175,6 +179,13 @@ namespace Group10
                     {
                         if (conversation.LastSenderId == userId) continue;
                         ShowToast(conversation, conversation.Name, conversation.Preview);
+                        LiveTile.AddUnread(conversation.Id, 1);
+                        if (conversation.LastActivity > tileTime)
+                        {
+                            tileTime = conversation.LastActivity;
+                            tileTitle = conversation.Name;
+                            tileBody = conversation.Preview;
+                        }
                         shown++;
                     }
                     else
@@ -198,11 +209,20 @@ namespace Group10
                         .ToList();
                     if (incoming.Count == 0) continue;
                     var latest = incoming[incoming.Count - 1];
-                    var body = latest.SenderName + ": " + (string.IsNullOrWhiteSpace(latest.Text) ? "Sent an attachment" : latest.Text);
-                    if (incoming.Count > 1) body = incoming.Count + " new messages. " + body;
+                    var lastLine = latest.SenderName + ": " + (string.IsNullOrWhiteSpace(latest.Text) ? "Sent an attachment" : latest.Text);
+                    var body = incoming.Count > 1 ? incoming.Count + " new messages. " + lastLine : lastLine;
                     ShowToast(pair.Key, pair.Key.Name, body);
+                    LiveTile.AddUnread(pair.Key.Id, incoming.Count);
+                    if (latest.CreatedAt > tileTime)
+                    {
+                        tileTime = latest.CreatedAt;
+                        tileTitle = pair.Key.Name;
+                        tileBody = lastLine;
+                    }
                     shown++;
                 }
+
+                if (tileTitle != null) LiveTile.ShowMessage(tileTitle, tileBody);
             }
             catch (Exception exception)
             {

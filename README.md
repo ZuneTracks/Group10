@@ -40,10 +40,9 @@ GroupMe's public API has no Windows push notification (WNS) support. Group10 use
 
 - **While the app is open:** a [Faye](https://dev.groupme.com/tutorials/push) client at `push.groupme.com` delivers live messages. It reconnects with exponential backoff, and the open chat is also refreshed every 15 seconds, because the push server is not always reliable.
 - **While the app is closed:** an in-process background task (`BackgroundSync.cs`) runs every 15 minutes when an internet connection is available. It compares each chat's latest message ID with the last one seen and shows a toast for new messages from other people. Tapping the toast opens that chat. Windows decides exactly when the task runs, so notifications may be delayed. It can be turned off in **Profile & settings > Notifications**.
+- **Live tile:** the Start tile shows the last message received from a group or person, and its badge counts unread messages in chats you haven't opened since. Opening a chat clears its share of the badge. The tile updates from live messages while the app is open and from the background check while it's closed.
 
-There are no delivered/read receipts, because the public API doesn't provide them.
-
-Video sending is the one exception to using only the documented API. It uses the video service GroupMe's own apps use (`video.groupme.com`, described in the community [OpenGM docs](https://groupme-js.github.io/GroupMeCommunityDocs/api/uploads/video/)). GroupMe could change it without notice.
+Video sending is the first exception to using only the documented API. It uses the video service GroupMe's own apps use (`video.groupme.com`, described in the community [OpenGM docs](https://groupme-js.github.io/GroupMeCommunityDocs/api/uploads/video/)). GroupMe could change it without notice.
 
 The open chat's push channel (`/group/{id}` or `/direct_message/{a}_{b}`) is also undocumented. Group10 uses it for typing indicators, live edits, deletions and likes, and Seen receipts in direct messages. Opening a direct message sends a read receipt to GroupMe, as GroupMe's own apps do. If GroupMe changes these, the 15-second refresh still keeps chats up to date.
 
