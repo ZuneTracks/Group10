@@ -118,6 +118,7 @@
                         <TextBlock Text="&#xE712;" FontFamily="Segoe MDL2 Assets" FontSize="18" />
                         <Button.Flyout>
                             <MenuFlyout>
+                                <MenuFlyoutItem x:Name="MembersItem" Text="Members" Click="MembersItem_Click" />
                                 <MenuFlyoutItem x:Name="LeaveGroupItem" Text="Leave group" Click="LeaveGroupItem_Click" />
                                 <MenuFlyoutItem x:Name="DeleteGroupItem" Text="Delete group" Click="DeleteGroupItem_Click" />
                             </MenuFlyout>
@@ -450,6 +451,58 @@
                         </ListView.ItemTemplate>
                     </ListView>
                     <TextBlock x:Name="JoinRequestsStatusText" Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Grid x:Name="MembersPane" Visibility="Collapsed" Background="{ThemeResource Group10OverlayBrush}" Padding="16,24" Tapped="OverlayBackdrop_Tapped">
+            <Border Background="{ThemeResource Group10SurfaceBrush}" CornerRadius="8" Padding="20,12,12,20" MaxWidth="360" HorizontalAlignment="Center" VerticalAlignment="Center" Tapped="OverlayCard_Tapped">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="MembersTitle" Text="Members" Foreground="{ThemeResource Group10PrimaryTextBrush}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <Button Grid.Column="1" Style="{StaticResource CommandGlyphButtonStyle}" Foreground="{ThemeResource Group10SecondaryTextBrush}" ToolTipService.ToolTip="Close" Click="CloseMembersButton_Click">
+                            <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="16" />
+                        </Button>
+                    </Grid>
+                    <TextBlock x:Name="MembersStatusText" Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    <ListView x:Name="MembersList" SelectionMode="None" IsItemClickEnabled="False" MaxHeight="420" Margin="0,8,0,0">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid Width="36" Height="36" Margin="0,0,12,0" VerticalAlignment="Top">
+                                        <Ellipse Fill="{StaticResource Group10BlueBrush}" />
+                                        <TextBlock Text="{Binding Initials}" Foreground="{StaticResource Group10OnAccentBrush}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <Ellipse>
+                                            <Ellipse.Fill>
+                                                <ImageBrush ImageSource="{Binding Avatar}" Stretch="UniformToFill" />
+                                            </Ellipse.Fill>
+                                        </Ellipse>
+                                    </Grid>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" Foreground="{ThemeResource Group10PrimaryTextBrush}" FontSize="15" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}" Visibility="{Binding DetailVisibility}" Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="12" Margin="0,2,0,0" />
+                                        <StackPanel Orientation="Horizontal" Visibility="{Binding ActionsVisibility}" Margin="0,6,0,0">
+                                            <Button Content="MESSAGE" Tag="{Binding}" Visibility="{Binding MessageVisibility}" Margin="0,0,8,0" Click="MessageMemberButton_Click" />
+                                            <Button Content="REMOVE" Tag="{Binding}" Visibility="{Binding RemoveVisibility}" Click="RemoveMemberButton_Click" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
                 </StackPanel>
             </Border>
         </Grid>

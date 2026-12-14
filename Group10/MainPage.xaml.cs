@@ -304,6 +304,7 @@ namespace Group10
             else if (CreateGroupPane.Visibility == Visibility.Visible) CreateGroupPane.Visibility = Visibility.Collapsed;
             else if (AddPeoplePane.Visibility == Visibility.Visible) AddPeoplePane.Visibility = Visibility.Collapsed;
             else if (JoinRequestsPane.Visibility == Visibility.Visible) JoinRequestsPane.Visibility = Visibility.Collapsed;
+            else if (MembersPane.Visibility == Visibility.Visible) MembersPane.Visibility = Visibility.Collapsed;
             else if (isNarrow && showingConversation) ShowChatList();
             else return;
             e.Handled = true;
@@ -807,6 +808,7 @@ namespace Group10
             ConversationAvatar.ImageSource = null;
             EmptyConversationText.Visibility = Visibility.Visible;
             showingConversation = false;
+            MembersPane.Visibility = Visibility.Collapsed;
             AppShell.Visibility = Visibility.Collapsed;
             AuthenticationPane.Visibility = Visibility.Visible;
             SetStatus("Signed out.");
@@ -1278,6 +1280,7 @@ namespace Group10
             ConversationInitials.Text = string.Empty;
             ConversationAvatar.ImageSource = null;
             EmptyConversationText.Visibility = Visibility.Visible;
+            MembersPane.Visibility = Visibility.Collapsed;
             SetStatus(string.Empty);
             ShowChatList();
         }
@@ -1429,6 +1432,92 @@ namespace Group10
         private void CloseJoinRequestsButton_Click(object sender, RoutedEventArgs e)
         {
             JoinRequestsPane.Visibility = Visibility.Collapsed;
+        }
+
+        private async void MembersItem_Click(object sender, RoutedEventArgs e)
+        {
+            var group = GroupsList.SelectedItem as ChatGroup;
+            if (group == null || group.IsDirect || api == null) return;
+            MembersTitle.Text = "Members";
+            MembersList.ItemsSource = null;
+            MembersStatusText.Text = "Loading members...";
+            MembersPane.Visibility = Visibility.Visible;
+            await LoadMembersAsync(group);
+            if (MembersPane.Visibility != Visibility.Visible || GroupsList.SelectedItem != group) return;
+            ShowMembers(group);
+        }
+
+        private void ShowMembers(ChatGroup group)
+        {
+            var canManage = group.IsManagedBy(currentUserId);
+            var rows = group.Members
+                .OrderBy(member => IsOwner(group, member) ? 0 : member.IsAdmin ? 1 : 2)
+                .ThenBy(member => member.Nickname ?? string.Empty, StringComparer.CurrentCultureIgnoreCase)
+                .Select(member =>
+                {
+                    var isMe = member.UserId == currentUserId;
+                    var isOwner = IsOwner(group, member);
+                    var labels = new List<string>();
+                    if (isMe) labels.Add("You");
+                    if (isOwner) labels.Add("Owner");
+                    else if (member.IsAdmin) labels.Add("Admin");
+                    return new MemberRow
+                    {
+                        Member = member,
+                        Detail = string.Join(" · ", labels),
+                        MessageVisibility = isMe || string.IsNullOrEmpty(member.UserId) ? Visibility.Collapsed : Visibility.Visible,
+                        RemoveVisibility = canManage && !isMe && !isOwner ? Visibility.Visible : Visibility.Collapsed
+                    };
+                })
+                .ToList();
+            MembersTitle.Text = "Members (" + rows.Count + ")";
+            MembersList.ItemsSource = rows;
+            MembersStatusText.Text = rows.Count == 0 ? "Members couldn't be loaded. Check your connection and try again." : string.Empty;
+        }
+
+        private static bool IsOwner(ChatGroup group, GroupMember member)
+        {
+            return member.Roles.Contains("owner") || (!string.IsNullOrEmpty(group.CreatorUserId) && member.UserId == group.CreatorUserId);
+        }
+
+        private void CloseMembersButton_Click(object sender, RoutedEventArgs e)
+        {
+            MembersPane.Visibility = Visibility.Collapsed;
+        }
+
+        private void MessageMemberButton_Click(object sender, RoutedEventArgs e)
+        {
+            var row = (sender as Button)?.Tag as MemberRow;
+            if (row == null) return;
+            MembersPane.Visibility = Visibility.Collapsed;
+            OpenDirectChat(row.Member.UserId, row.Member.Nickname, row.Member.ImageUrl);
+        }
+
+        private async void RemoveMemberButton_Click(object sender, RoutedEventArgs e)
+        {
+            var button = sender as Button;
+            var row = button?.Tag as MemberRow;
+            var group = GroupsList.SelectedItem as ChatGroup;
+            if (row == null || group == null || api == null) return;
+            if (!await ConfirmAsync("Remove " + row.Name + "?", row.Name + " will be removed from " + group.Name + ".", "Remove")) return;
+            button.IsEnabled = false;
+            try
+            {
+                await api.RemoveMemberAsync(group.Id, row.Member.Id);
+                Diagnostics.Info("Removed member " + row.Member.Id + " from group " + group.Id);
+                group.Members.Remove(row.Member);
+                if (MembersPane.Visibility == Visibility.Visible && GroupsList.SelectedItem == group)
+                {
+                    ShowMembers(group);
+                    MembersStatusText.Text = "Removed " + row.Name + ".";
+                }
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Error("Member " + row.Member.Id + " could not be removed from group " + group.Id + ".", exception);
+                SetStatus("Couldn't remove " + row.Name + ". " + (exception is GroupMeApiException ? exception.Message : string.Empty));
+                button.IsEnabled = true;
+            }
         }
 
         private async void ApproveJoinRequestButton_Click(object sender, RoutedEventArgs e)
@@ -1618,6 +1707,10 @@ namespace Group10
             else if (JoinRequestsPane.Visibility == Visibility.Visible)
             {
                 JoinRequestsStatusText.Text = message;
+            }
+            else if (MembersPane.Visibility == Visibility.Visible)
+            {
+                MembersStatusText.Text = message;
             }
             else if (AuthenticationPane.Visibility == Visibility.Visible)
             {

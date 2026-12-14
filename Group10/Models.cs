@@ -350,6 +350,20 @@ namespace Group10
     }
 
     // Not part of the documented public API: someone asking to join a group that requires approval.
+    // One row in the Members pane; which actions show depends on the viewer's role.
+    public sealed class MemberRow
+    {
+        public GroupMember Member { get; set; }
+        public string Detail { get; set; }
+        public Visibility MessageVisibility { get; set; }
+        public Visibility RemoveVisibility { get; set; }
+        public string Name { get { return Member.Nickname; } }
+        public string Initials { get { return Member.Initials; } }
+        public ImageSource Avatar { get { return Member.Avatar; } }
+        public Visibility DetailVisibility { get { return string.IsNullOrEmpty(Detail) ? Visibility.Collapsed : Visibility.Visible; } }
+        public Visibility ActionsVisibility { get { return MessageVisibility == Visibility.Visible || RemoveVisibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed; } }
+    }
+
     public sealed class JoinRequest
     {
         public string MembershipId { get; set; }

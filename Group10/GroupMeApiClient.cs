@@ -280,6 +280,12 @@ namespace Group10
         // Leaving a group is removing your own membership; membershipId is the member "id", not the user id.
         public Task LeaveGroupAsync(string groupId, string membershipId)
         {
+            return RemoveMemberAsync(groupId, membershipId);
+        }
+
+        // Owners and admins can remove other members with the same endpoint.
+        public Task RemoveMemberAsync(string groupId, string membershipId)
+        {
             return PostAsync("groups/" + Uri.EscapeDataString(groupId) + "/members/" + Uri.EscapeDataString(membershipId) + "/remove", null);
         }
 

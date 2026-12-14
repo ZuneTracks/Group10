@@ -10,7 +10,7 @@ After the user signs in through GroupMe's OAuth page, Group10 receives a GroupMe
 
 - Reading the user's profile, groups, direct messages, and blocked users.
 - Sending messages, photos, and likes, and creating, leaving, and deleting groups.
-- Inviting members to groups.
+- Inviting members to groups, and removing members from groups the user manages.
 - Accepting, deleting, or blocking message requests; joining or declining group invitations; and approving or denying requests to join groups the user manages.
 - Updating the user's profile, profile photo, and SMS mode.
 - Blocking and unblocking users.
