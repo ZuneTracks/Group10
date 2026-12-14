@@ -23,6 +23,8 @@ namespace Group10
         private string conversationChannel;
         private string subscribedChannel;
         private bool updatingSubscription;
+        private string typingSentLogged;
+        private string typingReceivedLogged;
 
         public event EventHandler<ChatMessage> MessageReceived;
         public event EventHandler<ChatMessage> MessageChanged;
@@ -105,8 +107,12 @@ namespace Group10
                 if (channel != null)
                 {
                     var reply = FirstReply(await SendSubscriptionAsync("/meta/subscribe", channel, id, cancellationToken), "/meta/subscribe");
-                    if (!IsSuccessful(reply)) Diagnostics.Info("Chat live updates were rejected for " + channel);
-                    else if (clientId == id) subscribedChannel = channel;
+                    if (!IsSuccessful(reply)) Diagnostics.Info("Chat live updates were rejected for " + Describe(channel) + ": " + reply.ReadString("error", "no reply"));
+                    else if (clientId == id)
+                    {
+                        subscribedChannel = channel;
+                        Diagnostics.Info("Chat live updates started for " + Describe(channel));
+                    }
                 }
             }
             catch (Exception exception)
@@ -134,10 +140,18 @@ namespace Group10
         {
             var channel = subscribedChannel;
             var id = clientId;
-            if (channel == null || id == null || cancellation == null) return;
+            if (channel == null || id == null || cancellation == null)
+            {
+                if (typingSentLogged != "not ready")
+                {
+                    typingSentLogged = "not ready";
+                    Diagnostics.Info("Typing indicator not sent: chat live updates aren't connected for " + Describe(conversationChannel));
+                }
+                return;
+            }
             try
             {
-                await SendAsync(new JsonObject
+                var reply = FirstReply(await SendAsync(new JsonObject
                 {
                     ["channel"] = JsonValue.CreateStringValue(channel),
                     ["clientId"] = JsonValue.CreateStringValue(id),
@@ -149,7 +163,13 @@ namespace Group10
                         ["started"] = JsonValue.CreateNumberValue(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())
                     },
                     ["ext"] = Authentication()
-                }, cancellation.Token);
+                }, cancellation.Token), channel);
+                if (!IsSuccessful(reply)) Diagnostics.Info("Typing indicator was rejected for " + Describe(channel) + ": " + reply.ReadString("error", "no reply"));
+                else if (typingSentLogged != channel)
+                {
+                    typingSentLogged = channel;
+                    Diagnostics.Info("Typing indicator sent for " + Describe(channel));
+                }
             }
             catch (Exception exception)
             {
@@ -232,6 +252,11 @@ namespace Group10
                     break;
                 case "typing":
                     var typingUserId = data.ReadString("user_id");
+                    if (typingReceivedLogged != channel)
+                    {
+                        typingReceivedLogged = channel;
+                        Diagnostics.Info("Typing received on " + Describe(channel) + (channel == subscribedChannel ? string.Empty : " (not the open chat " + Describe(subscribedChannel) + ")"));
+                    }
                     if (channel != null && channel == subscribedChannel && !string.IsNullOrEmpty(typingUserId) && typingUserId != userId)
                     {
                         Typing?.Invoke(this, typingUserId);
@@ -242,6 +267,12 @@ namespace Group10
                     if (receipt != null) ReadReceiptReceived?.Invoke(this, receipt);
                     break;
             }
+        }
+
+        private static string Describe(string channel)
+        {
+            if (channel == null) return "none";
+            return channel.StartsWith("/direct_message/") ? "direct message " + channel.Substring(16) : channel.TrimStart('/');
         }
 
         private static IEnumerable<JsonObject> Items(JsonValue value)
