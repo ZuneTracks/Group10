@@ -125,11 +125,11 @@ namespace Group10
         {
             var match = JoinLinkPattern.Match(uri.AbsoluteUri);
             if (!match.Success || api == null) return false;
-            var _ = JoinGroupFromLinkAsync(match.Groups[1].Value, match.Groups[2].Value);
+            var _ = JoinGroupFromLinkAsync(uri, match.Groups[1].Value, match.Groups[2].Value);
             return true;
         }
 
-        private async Task JoinGroupFromLinkAsync(string groupId, string shareToken)
+        private async Task JoinGroupFromLinkAsync(Uri link, string groupId, string shareToken)
         {
             var existing = groups.FirstOrDefault(item => !item.IsDirect && item.Id == groupId);
             if (existing != null)
@@ -160,6 +160,13 @@ namespace Group10
                 joined.MembersLoaded = joined.Members != null && joined.Members.Count > 0;
                 SetStatus("You joined " + joined.Name + ".");
                 OpenConversation(joined);
+            }
+            catch (GroupMeApiException exception) when (exception.Message.IndexOf("device_verification", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                // GroupMe only lets verified devices join through share links, so finish on GroupMe's website.
+                Diagnostics.Info("GroupMe requires device verification to join group " + groupId + "; opening the share link in the browser.");
+                SetStatus("GroupMe asks you to join this group on its website. Once you join, it will appear here.");
+                await Windows.System.Launcher.LaunchUriAsync(link);
             }
             catch (Exception exception)
             {
