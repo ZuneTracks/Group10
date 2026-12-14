@@ -14,7 +14,7 @@ namespace Group10
         private const string Endpoint = "https://push.groupme.com/faye";
         private static readonly TimeSpan MinimumRetryDelay = TimeSpan.FromSeconds(2);
         private static readonly TimeSpan MaximumRetryDelay = TimeSpan.FromSeconds(60);
-        private readonly HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(120) };
+        private readonly HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(55) };
         private readonly string token;
         private CancellationTokenSource cancellation;
         private string clientId;
@@ -189,8 +189,10 @@ namespace Group10
                 {
                     ["channel"] = JsonValue.CreateStringValue("/meta/connect"),
                     ["clientId"] = JsonValue.CreateStringValue(clientId),
-                    ["connectionType"] = JsonValue.CreateStringValue("long-polling"),
-                    ["id"] = JsonValue.CreateStringValue(NextId())
+                    ["connectionType"] = JsonValue.CreateStringValue("callback-polling"),
+                    ["id"] = JsonValue.CreateStringValue(NextId()),
+                    // The server advises 10 minutes, but its gateway cuts requests off at 60 seconds.
+                    ["advice"] = new JsonObject { ["timeout"] = JsonValue.CreateNumberValue(25000) }
                 }, cancellationToken);
 
                 var reconnect = false;
@@ -264,9 +266,20 @@ namespace Group10
         {
             var payload = new JsonArray();
             payload.Add(message);
-            var response = await client.PostAsync(Endpoint, new StringContent(payload.Stringify(), Encoding.UTF8, "application/json"), cancellationToken);
+            // GroupMe's gateway times out (504) on POSTs to /faye, so use Faye's GET (JSONP) transport instead.
+            var uri = new Uri(Endpoint + "?message=" + Uri.EscapeDataString(payload.Stringify()));
+            var response = await client.GetAsync(uri, cancellationToken);
             response.EnsureSuccessStatusCode();
-            return JsonValue.Parse(await response.Content.ReadAsStringAsync());
+            return JsonValue.Parse(UnwrapJsonp(await response.Content.ReadAsStringAsync()));
+        }
+
+        private static string UnwrapJsonp(string text)
+        {
+            var trimmed = text.TrimStart();
+            if (trimmed.StartsWith("[") || trimmed.StartsWith("{")) return text;
+            var start = text.IndexOf('(');
+            var end = text.LastIndexOf(')');
+            return start >= 0 && end > start ? text.Substring(start + 1, end - start - 1) : text;
         }
 
         private JsonObject Authentication()
@@ -281,7 +294,7 @@ namespace Group10
         private static JsonArray ConnectionTypes()
         {
             var types = new JsonArray();
-            types.Add(JsonValue.CreateStringValue("long-polling"));
+            types.Add(JsonValue.CreateStringValue("callback-polling"));
             return types;
         }
 

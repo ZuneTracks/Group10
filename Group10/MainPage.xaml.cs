@@ -236,7 +236,8 @@ namespace Group10
             {
                 groups.Add(conversation);
             }
-            BackgroundSync.MarkSeen(groups);
+            // While the app is off screen, leave new messages for the background check to toast.
+            if (App.IsInForeground) BackgroundSync.MarkSeen(groups);
             Diagnostics.Info("Loaded " + loadedGroups.Count + " groups and " + loadedChats.Count + " direct chats");
         }
 
@@ -751,9 +752,11 @@ namespace Group10
             if (string.Equals(message.SenderId, currentUserId, StringComparison.Ordinal)) return;
             lastTileMessageId = message.Id;
             var text = string.IsNullOrWhiteSpace(message.Text) ? "Sent an attachment" : message.Text;
-            LiveTile.ShowMessage(conversation.Name, conversation.IsDirect ? text : message.SenderName + ": " + text);
-            if (isOpen) return;
+            var body = conversation.IsDirect ? text : message.SenderName + ": " + text;
+            LiveTile.ShowMessage(conversation.Name, body);
+            if (isOpen && App.IsInForeground) return;
             LiveTile.AddUnread(conversation.Id, 1);
+            if (!App.IsInForeground) BackgroundSync.ShowMessageToast(conversation, conversation.Name, body);
             // Already counted here, so the background check shouldn't count it again.
             BackgroundSync.MarkSeen(conversation, message.Id);
         }
@@ -897,7 +900,7 @@ namespace Group10
             var index = messages.Count;
             while (index > 0 && messages[index - 1].CreatedAt > message.CreatedAt) index--;
             messages.Insert(index, message);
-            if (index == messages.Count - 1) BackgroundSync.MarkSeen(GroupsList.SelectedItem as ChatGroup, message.Id);
+            if (index == messages.Count - 1 && App.IsInForeground) BackgroundSync.MarkSeen(GroupsList.SelectedItem as ChatGroup, message.Id);
             return true;
         }
 

@@ -139,6 +139,8 @@ namespace Group10
             BackgroundTaskCanceledEventHandler onCanceled = (sender, reason) => canceled = true;
             var watch = Stopwatch.StartNew();
             var shown = 0;
+            var checkedCount = 0;
+            var changed = 0;
             var result = "done";
             try
             {
@@ -162,6 +164,7 @@ namespace Group10
                 var groupsTask = api.GetGroupsAsync();
                 var chatsTask = api.GetChatsAsync();
                 var conversations = (await groupsTask).Concat(await chatsTask).ToList();
+                checkedCount = conversations.Count;
                 var seen = Seen();
                 var changedGroups = new List<KeyValuePair<ChatGroup, string>>();
                 string tileTitle = null, tileBody = null;
@@ -174,6 +177,7 @@ namespace Group10
                     var previous = seen.Values.TryGetValue(conversation.Id, out previousValue) ? previousValue as string : null;
                     seen.Values[conversation.Id] = conversation.LastMessageId;
                     if (previous == null || previous == conversation.LastMessageId) continue;
+                    changed++;
 
                     if (conversation.IsDirect)
                     {
@@ -222,7 +226,11 @@ namespace Group10
                     shown++;
                 }
 
-                if (tileTitle != null) LiveTile.ShowMessage(tileTitle, tileBody);
+                if (tileTitle != null)
+                {
+                    LiveTile.ShowMessage(tileTitle, tileBody);
+                    Diagnostics.Info("Live tile updated from background check");
+                }
             }
             catch (Exception exception)
             {
@@ -233,13 +241,28 @@ namespace Group10
             {
                 taskInstance.Canceled -= onCanceled;
                 Volatile.Write(ref running, 0);
-                Diagnostics.Info("Background check " + result + "; toasts=" + shown + "; elapsed_ms=" + watch.ElapsedMilliseconds);
+                Diagnostics.Info("Background check " + result + "; chats=" + checkedCount + "; changed=" + changed + "; toasts=" + shown + "; elapsed_ms=" + watch.ElapsedMilliseconds);
             }
         }
 
         private static ApplicationDataContainer Seen()
         {
             return ApplicationData.Current.LocalSettings.CreateContainer(SeenContainer, ApplicationDataCreateDisposition.Always);
+        }
+
+        // Used by live updates while the app is running but not on screen.
+        public static void ShowMessageToast(ChatGroup conversation, string title, string body)
+        {
+            if (!IsEnabled || conversation == null) return;
+            try
+            {
+                ShowToast(conversation, title, body);
+                Diagnostics.Info("Live update toast shown");
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Error("Live update toast failed.", exception);
+            }
         }
 
         private static void ShowToast(ChatGroup conversation, string title, string body)

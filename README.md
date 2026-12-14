@@ -38,7 +38,7 @@ Group10 is a native UWP app targeting Windows 10 Mobile build 15063 (Creators Up
 
 GroupMe's public API has no Windows push notification (WNS) support. Group10 uses two mechanisms instead:
 
-- **While the app is open:** a [Faye](https://dev.groupme.com/tutorials/push) client at `push.groupme.com` delivers live messages. It reconnects with exponential backoff, and the open chat is also refreshed every 15 seconds, because the push server is not always reliable.
+- **While the app is open:** a [Faye](https://dev.groupme.com/tutorials/push) client at `push.groupme.com` delivers live messages. It uses Faye's GET (JSONP) transport with 25-second polls, because GroupMe's gateway times out POSTs and any request longer than 60 seconds. It reconnects with exponential backoff, and the open chat is also refreshed every 15 seconds. If a message arrives while the app is running but off screen, it is shown as a toast and counted on the tile.
 - **While the app is closed:** an in-process background task (`BackgroundSync.cs`) runs every 15 minutes when an internet connection is available. It compares each chat's latest message ID with the last one seen and shows a toast for new messages from other people. Tapping the toast opens that chat. Windows decides exactly when the task runs, so notifications may be delayed. It can be turned off in **Profile & settings > Notifications**.
 - **Live tile:** the Start tile shows the last message received from a group or person, and its badge counts unread messages in chats you haven't opened since. Opening a chat clears its share of the badge. The tile updates from live messages while the app is open and from the background check while it's closed.
 
