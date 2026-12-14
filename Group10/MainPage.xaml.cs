@@ -38,6 +38,7 @@ namespace Group10
         private readonly DispatcherTimer typingTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
         private DateTimeOffset lastTypingSent;
         private string typingUserId;
+        private bool mergeRefreshPending;
         private string lastReadReceiptSent;
         private string lastTileMessageId;
         private ChatMessage seenMessage;
@@ -200,6 +201,7 @@ namespace Group10
                 push.Typing += Push_Typing;
                 push.ReadReceiptReceived += Push_ReadReceiptReceived;
                 push.Connected += Push_Connected;
+                push.OtherUserEvent += Push_OtherUserEvent;
                 _ = push.StartAsync(user.Id);
                 _ = push.WatchConversationAsync(PushClient.ConversationChannel(GroupsList.SelectedItem as ChatGroup, currentUserId));
                 BackgroundSync.RememberUser(user.Id);
@@ -955,6 +957,57 @@ namespace Group10
         {
             // Catch up on anything sent while live updates were disconnected.
             await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, async () => await RefreshOpenConversationAsync());
+        }
+
+        // Invitations and other account events arrive as types we don't parse, so re-read the chat list instead.
+        private async void Push_OtherUserEvent(object sender, string type)
+        {
+            if (mergeRefreshPending) return;
+            mergeRefreshPending = true;
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, async () =>
+            {
+                mergeRefreshPending = false;
+                if (api == null) return;
+                try
+                {
+                    await MergeConversationsAsync();
+                    await RefreshOpenConversationAsync();
+                }
+                catch (Exception exception)
+                {
+                    Diagnostics.Error("Chats could not be refreshed after a live update.", exception);
+                }
+            });
+        }
+
+        // Unlike LoadConversationsAsync, keeps the list (and the open chat) in place and only adds or updates entries.
+        private async Task MergeConversationsAsync()
+        {
+            var groupsTask = api.GetGroupsAsync();
+            var chatsTask = api.GetChatsAsync();
+            var loaded = (await groupsTask).Concat(await chatsTask).OrderBy(item => item.LastActivity).ToList();
+            var added = 0;
+            foreach (var conversation in loaded)
+            {
+                var existing = groups.FirstOrDefault(item => conversation.IsDirect
+                    ? item.IsDirect && item.DirectUserId == conversation.DirectUserId
+                    : !item.IsDirect && item.Id == conversation.Id);
+                if (existing == null)
+                {
+                    if (conversation.IsDirect) AppSession.Remember(conversation.DirectUserId, conversation.Name, conversation.ImageUrl);
+                    groups.Insert(0, conversation);
+                    added++;
+                    continue;
+                }
+                if (conversation.LastActivity <= existing.LastActivity) continue;
+                existing.Preview = conversation.Preview;
+                existing.LastActivity = conversation.LastActivity;
+                existing.RequiresApproval = conversation.RequiresApproval;
+                var index = groups.IndexOf(existing);
+                if (index > 0 && existing != GroupsList.SelectedItem) groups.Move(index, 0);
+            }
+            Diagnostics.Info("Chats refreshed after a live update; " + added + " new");
         }
 
         private async void App_Resuming(object sender, object e)

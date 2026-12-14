@@ -32,6 +32,9 @@ namespace Group10
         public event EventHandler<string> Typing;
         public event EventHandler<ReadReceipt> ReadReceiptReceived;
         public event EventHandler Connected;
+        // Raised for events on the user channel this client doesn't understand, such as invitations.
+        public event EventHandler<string> OtherUserEvent;
+        private readonly HashSet<string> loggedTypes = new HashSet<string>();
 
         public PushClient(string token)
         {
@@ -234,7 +237,9 @@ namespace Group10
         private void Dispatch(string channel, JsonObject data)
         {
             var subject = data.ReadObject("subject");
-            switch (data.ReadString("type", string.Empty))
+            var type = data.ReadString("type", string.Empty);
+            if (type != "typing" && type != "ping" && loggedTypes.Add(type)) Diagnostics.Info("Live update received: " + (type.Length == 0 ? "(no type)" : type) + " on " + Describe(channel));
+            switch (type)
             {
                 case "line.create":
                 case "direct_message.create":
@@ -265,6 +270,11 @@ namespace Group10
                 case "read_receipt.create":
                     var receipt = JsonReader.ReadReadReceipt(subject);
                     if (receipt != null) ReadReceiptReceived?.Invoke(this, receipt);
+                    break;
+                case "ping":
+                    break;
+                default:
+                    if (channel != null && channel.StartsWith("/user/")) OtherUserEvent?.Invoke(this, type);
                     break;
             }
         }
