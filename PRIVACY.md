@@ -22,6 +22,7 @@ Group10 also uses the following Windows features, only when the user chooses to:
 - **Contacts:** On phones, the Windows contact picker can be opened when the user adds people to a group. Group10 receives only the name, phone number and email of the contact the user selects, and sends them to GroupMe only when the user adds that person to a group. Group10 does not read, store, or upload the user's address book.
 - **Photos:** When the user attaches a photo or changes a profile photo, the selected image is uploaded to GroupMe's image service. Group10 does not otherwise access the user's pictures.
 - **Videos:** When the user attaches a video, the selected file is uploaded to GroupMe's video service for processing and sharing. Group10 does not otherwise access the user's videos.
+- **Files:** When the user attaches a file, only the selected file is uploaded to GroupMe's file service and shared in that chat. Group10 does not otherwise access the user's documents. When the user taps a shared file, it is downloaded and passed to the Windows app chosen to open it.
 - **Maps:** Opening a shared location passes its coordinates to the Windows Maps app.
 
 ## Storage and retention
@@ -32,6 +33,7 @@ Group10 stores the following data in its private app storage:
 - The selected light or dark theme.
 - Your GroupMe user ID and the ID of the latest message in each chat, used by the background message check to recognize new messages.
 - A local diagnostics log of app errors and events. It may include group and user IDs, the app version, the Windows build, and the device manufacturer and model. It does not contain message text, passwords, or access tokens.
+- Shared files the user has opened, in the app's local cache, so Windows can open them. They are deleted on sign-out.
 
 Messages, group details, and images are loaded from GroupMe as needed and are not saved by Group10.
 
@@ -47,6 +49,7 @@ Group10 communicates directly with GroupMe's servers:
 - `api.groupme.com` for account, group, and message operations.
 - `image.groupme.com` for photo uploads.
 - `video.groupme.com` for video uploads.
+- `file.groupme.com` for file uploads, file names and sizes, and downloads of files the user opens.
 - `push.groupme.com` for live message updates and typing indicators. While you type in a chat, Group10 tells the chat members you are typing.
 - `api.groupme.com` / `v2.groupme.com` read receipts. Opening a direct message tells the other person you have seen it.
 - `api.groupme.com` request endpoints used by GroupMe's own apps. Your answer to a message request, group invitation or join request is sent to GroupMe only when you tap a button.

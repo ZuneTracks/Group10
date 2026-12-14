@@ -281,6 +281,27 @@ namespace Group10
 
         public Visibility ReceiptVisibility { get { return string.IsNullOrEmpty(ReceiptText) ? Visibility.Collapsed : Visibility.Visible; } }
 
+        // Not part of the documented public API: shared files live on file.groupme.com and are looked up by id.
+        public string FileId { get; set; }
+        private SharedFileInfo fileInfo;
+
+        public SharedFileInfo FileInfo
+        {
+            get { return fileInfo; }
+            set { if (SetProperty(ref fileInfo, value)) OnPropertyChanged("FileText"); }
+        }
+
+        public Visibility FileVisibility { get { return string.IsNullOrEmpty(FileId) ? Visibility.Collapsed : Visibility.Visible; } }
+
+        public string FileText
+        {
+            get
+            {
+                if (FileInfo == null || string.IsNullOrWhiteSpace(FileInfo.Name)) return "Shared file";
+                return FileInfo.Size > 0 ? FileInfo.Name + " \u00B7 " + SharedFileInfo.FormatSize(FileInfo.Size) : FileInfo.Name;
+            }
+        }
+
         public void SetLikes(IEnumerable<string> userIds, string currentUserId)
         {
             FavoritedBy.Clear();
@@ -325,6 +346,20 @@ namespace Group10
     {
         public string Url { get; set; }
         public string PreviewUrl { get; set; }
+    }
+
+    public sealed class SharedFileInfo
+    {
+        public string Name { get; set; }
+        public long Size { get; set; }
+        public string ContentType { get; set; }
+
+        public static string FormatSize(long bytes)
+        {
+            if (bytes >= 1024 * 1024) return (bytes / (1024.0 * 1024)).ToString("0.#") + " MB";
+            if (bytes >= 1024) return (bytes / 1024.0).ToString("0") + " KB";
+            return bytes + " bytes";
+        }
     }
 
     public sealed class GroupMeUser

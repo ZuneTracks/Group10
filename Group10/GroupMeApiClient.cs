@@ -25,6 +25,9 @@ namespace Group10
         private const string ImageServiceAddress = "https://image.groupme.com/pictures";
         // Not part of the documented public API; this is the service GroupMe's own apps use for videos.
         private const string VideoServiceAddress = "https://video.groupme.com/transcode";
+        // Also undocumented: GroupMe's file-sharing service, keyed by group id or "userA+userB" for a direct chat.
+        private const string FileServiceAddress = "https://file.groupme.com/v1/";
+        public const long MaxFileBytes = 50L * 1024 * 1024;
         private const string ReadReceiptsAddress = "https://v2.groupme.com/read_receipts";
         private static readonly TimeSpan VideoProcessingTimeout = TimeSpan.FromMinutes(10);
         private const int PageSize = 100;
@@ -173,26 +176,26 @@ namespace Group10
             }
         }
 
-        public async Task<ChatMessage> SendMessageAsync(string groupId, string text, string imageUrl = null, VideoUpload video = null)
+        public async Task<ChatMessage> SendMessageAsync(string groupId, string text, string imageUrl = null, VideoUpload video = null, string fileId = null)
         {
             var message = new JsonObject
             {
                 ["source_guid"] = JsonValue.CreateStringValue(Guid.NewGuid().ToString()),
                 ["text"] = JsonValue.CreateStringValue(text ?? string.Empty),
-                ["attachments"] = Attachments(imageUrl, video)
+                ["attachments"] = Attachments(imageUrl, video, fileId)
             };
             var payload = await PostAsync("groups/" + Uri.EscapeDataString(groupId) + "/messages", new JsonObject { ["message"] = message });
             return ReadSentMessage(payload, "message");
         }
 
-        public async Task<ChatMessage> SendDirectMessageAsync(string recipientId, string text, string imageUrl = null, VideoUpload video = null)
+        public async Task<ChatMessage> SendDirectMessageAsync(string recipientId, string text, string imageUrl = null, VideoUpload video = null, string fileId = null)
         {
             var directMessage = new JsonObject
             {
                 ["source_guid"] = JsonValue.CreateStringValue(Guid.NewGuid().ToString()),
                 ["recipient_id"] = JsonValue.CreateStringValue(recipientId),
                 ["text"] = JsonValue.CreateStringValue(text ?? string.Empty),
-                ["attachments"] = Attachments(imageUrl, video)
+                ["attachments"] = Attachments(imageUrl, video, fileId)
             };
             var payload = await PostAsync("direct_messages", new JsonObject { ["direct_message"] = directMessage });
             return ReadSentMessage(payload, "direct_message");
@@ -404,9 +407,111 @@ namespace Group10
             throw new GroupMeApiException(HttpStatusCode.RequestTimeout, "GroupMe took too long to process the video.");
         }
 
-        private static JsonArray Attachments(string imageUrl, VideoUpload video)
+        private static string FileServicePath(string conversationId)
+        {
+            return FileServiceAddress + Uri.EscapeDataString(conversationId).Replace("%2B", "+") + "/";
+        }
+
+        // Uploads raw bytes (no multipart) and waits for GroupMe to hand back a file_id. The name sets the type GroupMe reports.
+        public async Task<string> UploadFileAsync(System.IO.Stream file, string fileName, string contentType, string conversationId, Action onProcessing)
+        {
+            string statusUrl;
+            var content = new StreamContent(file);
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType);
+            var name = string.IsNullOrWhiteSpace(fileName) ? "file" : fileName;
+            using (var response = await videoClient.PostAsync(FileServicePath(conversationId) + "files?name=" + Uri.EscapeDataString(name), content))
+            {
+                statusUrl = (await ReadResponseAsync(response)).ReadString("status_url");
+            }
+            Uri statusUri;
+            if (!Uri.TryCreate(statusUrl, UriKind.Absolute, out statusUri) || statusUri.Host != "file.groupme.com")
+            {
+                throw new GroupMeApiException(HttpStatusCode.BadGateway, "GroupMe did not accept the file.");
+            }
+
+            onProcessing?.Invoke();
+            var deadline = DateTimeOffset.UtcNow + TimeSpan.FromMinutes(3);
+            while (DateTimeOffset.UtcNow < deadline)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1));
+                using (var response = await videoClient.GetAsync(statusUri))
+                {
+                    var status = await ReadResponseAsync(response) ?? new JsonObject();
+                    var state = status.ReadString("status", string.Empty);
+                    var fileId = status.ReadString("file_id");
+                    if (state.StartsWith("complete", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(fileId)) return fileId;
+                    if (state.IndexOf("fail", StringComparison.OrdinalIgnoreCase) >= 0 || state.IndexOf("error", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        throw new GroupMeApiException(response.StatusCode, "GroupMe could not process the file.");
+                    }
+                }
+            }
+            throw new GroupMeApiException(HttpStatusCode.RequestTimeout, "GroupMe took too long to process the file.");
+        }
+
+        // Looks up names and sizes for shared files in one request; files GroupMe doesn't describe are left out.
+        public async Task<IReadOnlyDictionary<string, SharedFileInfo>> GetFileInfoAsync(string conversationId, IList<string> fileIds)
+        {
+            var ids = new JsonArray();
+            foreach (var id in fileIds) ids.Add(JsonValue.CreateStringValue(id));
+            var result = new Dictionary<string, SharedFileInfo>();
+            using (var request = new HttpRequestMessage(HttpMethod.Post, FileServicePath(conversationId) + "fileData"))
+            {
+                request.Content = new StringContent(new JsonObject { ["file_ids"] = ids }.Stringify(), System.Text.Encoding.UTF8, "application/json");
+                using (var response = await videoClient.SendAsync(request))
+                {
+                    var text = await response.Content.ReadAsStringAsync();
+                    if (!response.IsSuccessStatusCode) throw new GroupMeApiException(response.StatusCode, "GroupMe returned " + (int)response.StatusCode + " for file details.");
+                    JsonArray items;
+                    if (!JsonArray.TryParse(text, out items)) return result;
+                    for (var index = 0; index < items.Count; index++)
+                    {
+                        if (items[index].ValueType != JsonValueType.Object) continue;
+                        var item = items[index].GetObject();
+                        var data = item.ReadObject("file_data");
+                        if (data == null) continue;
+                        // Each entry normally names its file; otherwise rely on GroupMe answering in request order.
+                        var id = item.ReadString("file_id") ?? (items.Count == fileIds.Count ? fileIds[index] : null);
+                        if (id == null) continue;
+                        result[id] = new SharedFileInfo
+                        {
+                            Name = data.ReadString("file_name"),
+                            Size = (long)data.ReadNumber("file_size"),
+                            ContentType = data.ReadString("mime_type")
+                        };
+                    }
+                }
+            }
+            return result;
+        }
+
+        // GroupMe's clients disagree on the verb for downloads, so fall back to GET if POST isn't accepted.
+        public async Task<byte[]> DownloadFileAsync(string conversationId, string fileId)
+        {
+            var address = FileServicePath(conversationId) + "files/" + Uri.EscapeDataString(fileId);
+            using (var response = await videoClient.PostAsync(address, null))
+            {
+                if (response.IsSuccessStatusCode) return await response.Content.ReadAsByteArrayAsync();
+                if (response.StatusCode == HttpStatusCode.Unauthorized) throw new GroupMeApiException(response.StatusCode, "GroupMe returned 401 for the file.");
+            }
+            using (var response = await videoClient.GetAsync(address))
+            {
+                if (!response.IsSuccessStatusCode) throw new GroupMeApiException(response.StatusCode, "GroupMe returned " + (int)response.StatusCode + " for the file.");
+                return await response.Content.ReadAsByteArrayAsync();
+            }
+        }
+
+        private static JsonArray Attachments(string imageUrl, VideoUpload video, string fileId = null)
         {
             var attachments = new JsonArray();
+            if (!string.IsNullOrWhiteSpace(fileId))
+            {
+                attachments.Add(new JsonObject
+                {
+                    ["type"] = JsonValue.CreateStringValue("file"),
+                    ["file_id"] = JsonValue.CreateStringValue(fileId)
+                });
+            }
             if (video != null)
             {
                 var attachment = new JsonObject

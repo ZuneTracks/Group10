@@ -85,6 +85,9 @@ namespace Group10
                             message.Longitude = attachment.ReadNumber("lng");
                         }
                         break;
+                    case "file":
+                        if (message.FileId == null) message.FileId = attachment.ReadString("file_id");
+                        break;
                     case "group_invite":
                         message.InviteId = attachment.ReadString("invite_id");
                         message.InviteVersion = attachment.ReadString("invite_version");
@@ -95,7 +98,7 @@ namespace Group10
                 }
             }
 
-            if (string.IsNullOrWhiteSpace(message.Text) && message.ImageUrl == null && message.VideoUrl == null && !message.Latitude.HasValue && message.InviteId == null)
+            if (string.IsNullOrWhiteSpace(message.Text) && message.ImageUrl == null && message.VideoUrl == null && message.FileId == null && !message.Latitude.HasValue && message.InviteId == null)
             {
                 message.Text = DescribeAttachments(value.ReadArray("attachments"));
             }

@@ -11,7 +11,7 @@ Group10 is a native UWP app targeting Windows 10 Mobile build 15063 (Creators Up
 **Chats**
 - Groups and direct messages together in one chat list, sorted by latest activity
 - Read and send messages, and scroll back through older messages
-- Share photos from the phone through GroupMe's image service, and videos through GroupMe's video service
+- Share photos from the phone through GroupMe's image service, videos through GroupMe's video service, and other files (up to 50 MB) through GroupMe's file service; tap a shared file to download and open it
 - Like and unlike messages, with like counts
 - View shared photos (pinch or double-tap to zoom) and play videos in a built-in viewer; open shared locations in Maps
 - Sent messages appear immediately, and the open chat refreshes automatically
@@ -49,6 +49,8 @@ GroupMe's public API has no Windows push notification (WNS) support. Group10 use
 - **Lock screen:** Group10 can be chosen in Settings > Personalization > Lock screen as a quick status app (the unread count next to the Group10 icon) or as the detailed status app (the latest message from the live tile).
 
 Video sending is the first exception to using only the documented API. It uses the video service GroupMe's own apps use (`video.groupme.com`, described in the community [OpenGM docs](https://groupme-js.github.io/GroupMeCommunityDocs/api/uploads/video/)). GroupMe could change it without notice.
+
+File sharing is also undocumented. It uses GroupMe's file service (`file.groupme.com`, described in the community [OpenGM docs](https://groupme-js.github.io/GroupMeCommunityDocs/)) to upload files, look up their names and sizes, and download them. Downloaded files are kept in the app's local cache so Windows can open them, and are deleted on sign-out.
 
 The open chat's push channel (`/group/{id}` or `/direct_message/{a}_{b}`) is also undocumented. Group10 uses it for typing indicators, live edits, deletions and likes, and Seen receipts in direct messages. Opening a direct message sends a read receipt to GroupMe, as GroupMe's own apps do. If GroupMe changes these, the 15-second refresh still keeps chats up to date.
 

@@ -185,6 +185,12 @@
                                                     <FontIcon Glyph="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="20" Foreground="{StaticResource Group10OnAccentBrush}" Margin="3,0,0,0" />
                                                 </Border>
                                             </Grid>
+                                            <Button Visibility="{Binding FileVisibility}" Tag="{Binding}" Click="MessageFile_Click" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,4" HorizontalAlignment="Left" HorizontalContentAlignment="Left" MaxWidth="260" ToolTipService.ToolTip="Open file">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <FontIcon Glyph="&#xE8A5;" FontFamily="Segoe MDL2 Assets" FontSize="22" Foreground="{ThemeResource Group10AccentTextBrush}" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding FileText}" Foreground="{ThemeResource Group10AccentTextBrush}" TextWrapping="Wrap" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Button>
                                             <TextBlock Text="{Binding Text}" Visibility="{Binding TextVisibility}" Foreground="{ThemeResource Group10PrimaryTextBrush}" TextWrapping="WrapWholeWords" IsTextSelectionEnabled="True" />
                                             <HyperlinkButton Content="{Binding LocationText}" Foreground="{ThemeResource Group10AccentTextBrush}" Visibility="{Binding LocationVisibility}" Tag="{Binding}" Padding="0" Click="MessageLocation_Click" />
                                             <StackPanel Visibility="{Binding InviteVisibility}" MinWidth="200" Margin="0,2,0,2">
@@ -221,6 +227,7 @@
                         </Grid.ColumnDefinitions>
                         <Image x:Name="PendingAttachmentImage" Width="56" Height="56" Stretch="UniformToFill" />
                         <FontIcon x:Name="PendingVideoBadge" Visibility="Collapsed" Glyph="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="18" Foreground="{StaticResource Group10OnAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <FontIcon x:Name="PendingFileBadge" Visibility="Collapsed" Glyph="&#xE8A5;" FontFamily="Segoe MDL2 Assets" FontSize="28" Foreground="{ThemeResource Group10AccentTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         <TextBlock x:Name="PendingAttachmentText" Grid.Column="1" Margin="10,0" Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         <Button Grid.Column="2" Style="{StaticResource CommandGlyphButtonStyle}" Foreground="{ThemeResource Group10SecondaryTextBrush}" ToolTipService.ToolTip="Remove attachment" Click="RemovePendingAttachmentButton_Click">
                             <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="14" />
@@ -232,12 +239,13 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Button x:Name="AttachButton" Style="{StaticResource CommandGlyphButtonStyle}" Foreground="{StaticResource Group10BlueBrush}" Margin="-8,0,4,0" ToolTipService.ToolTip="Attach a photo or video" AutomationProperties.Name="Attach a photo or video">
+                        <Button x:Name="AttachButton" Style="{StaticResource CommandGlyphButtonStyle}" Foreground="{StaticResource Group10BlueBrush}" Margin="-8,0,4,0" ToolTipService.ToolTip="Attach a photo, video or file" AutomationProperties.Name="Attach a photo, video or file">
                             <TextBlock Text="&#xE722;" FontFamily="Segoe MDL2 Assets" FontSize="20" />
                             <Button.Flyout>
                                 <MenuFlyout Placement="Top">
                                     <MenuFlyoutItem Text="Photo" Click="AttachPhotoItem_Click" />
                                     <MenuFlyoutItem Text="Video" Click="AttachVideoItem_Click" />
+                                    <MenuFlyoutItem Text="File" Click="AttachFileItem_Click" />
                                 </MenuFlyout>
                             </Button.Flyout>
                         </Button>

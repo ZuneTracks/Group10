@@ -31,6 +31,9 @@ namespace Group10
         private bool showingConversation;
         private StorageFile pendingAttachment;
         private bool pendingAttachmentIsVideo;
+        private bool pendingAttachmentIsFile;
+        private readonly Dictionary<string, SharedFileInfo> fileInfoCache = new Dictionary<string, SharedFileInfo>();
+        private readonly HashSet<string> fileLookupsTried = new HashSet<string>();
         private readonly DispatcherTimer conversationRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
         private bool refreshingConversation;
         // GroupMe clients resend typing about every second and treat a few quiet seconds as stopped.
@@ -343,6 +346,7 @@ namespace Group10
                     AppSession.Remember(message.SenderId, message.SenderName, message.AvatarUrl);
                     AddMessage(message);
                 }
+                ResolveFileNames(group);
                 conversationRefreshTimer.Start();
                 ApplyReadReceipt((loadedMessages as DirectMessageList)?.ReadReceipt);
                 SendReadReceipt(group);
@@ -364,6 +368,7 @@ namespace Group10
             var text = MessageBox.Text.Trim();
             var attachment = pendingAttachment;
             var isVideo = pendingAttachmentIsVideo;
+            var isFile = pendingAttachmentIsFile;
             if (group == null || api == null || (string.IsNullOrWhiteSpace(text) && attachment == null)) return;
             SendButton.IsEnabled = false;
             AttachButton.IsEnabled = false;
@@ -371,7 +376,18 @@ namespace Group10
             {
                 string imageUrl = null;
                 VideoUpload video = null;
-                if (attachment != null && isVideo)
+                string fileId = null;
+                if (attachment != null && isFile)
+                {
+                    SetStatus("Uploading file...");
+                    var conversationId = group.IsDirect ? JsonReader.DirectConversationId(currentUserId, group.DirectUserId) : group.Id;
+                    using (var stream = await attachment.OpenStreamForReadAsync())
+                    {
+                        fileId = await api.UploadFileAsync(stream, attachment.Name, attachment.ContentType, conversationId, () => SetStatus("Processing file..."));
+                    }
+                    Diagnostics.Info("Uploaded file " + fileId);
+                }
+                else if (attachment != null && isVideo)
                 {
                     SetStatus("Uploading video...");
                     var conversationId = group.IsDirect ? JsonReader.DirectConversationId(currentUserId, group.DirectUserId) : group.Id;
@@ -387,13 +403,14 @@ namespace Group10
                 }
 
                 var sent = group.IsDirect
-                    ? await api.SendDirectMessageAsync(group.DirectUserId, text, imageUrl, video)
-                    : await api.SendMessageAsync(group.Id, text, imageUrl, video);
+                    ? await api.SendDirectMessageAsync(group.DirectUserId, text, imageUrl, video, fileId)
+                    : await api.SendMessageAsync(group.Id, text, imageUrl, video, fileId);
                 MessageBox.Text = string.Empty;
                 if (sent != null)
                 {
                     UpdateConversationPreview(group, sent);
                     if (GroupsList.SelectedItem == group && AddMessage(sent)) MessagesList.ScrollIntoView(sent);
+                    if (sent.FileId != null) ResolveFileNames(group);
                 }
                 else
                 {
@@ -448,6 +465,22 @@ namespace Group10
             ShowPendingAttachment(file, true, preview);
         }
 
+        private async void AttachFileItem_Click(object sender, RoutedEventArgs e)
+        {
+            var file = await PickFileAsync(Windows.Storage.Pickers.PickerLocationId.DocumentsLibrary, "*");
+            if (file == null) return;
+            var properties = await file.GetBasicPropertiesAsync();
+            if (properties.Size > (ulong)GroupMeApiClient.MaxFileBytes)
+            {
+                SetStatus("Files must be 50 MB or smaller.");
+                return;
+            }
+            ShowPendingAttachment(file, false, null);
+            pendingAttachmentIsFile = true;
+            PendingFileBadge.Visibility = Visibility.Visible;
+            PendingAttachmentText.Text = file.Name + " \u00B7 " + SharedFileInfo.FormatSize((long)properties.Size);
+        }
+
         private static async Task<StorageFile> PickFileAsync(Windows.Storage.Pickers.PickerLocationId location, params string[] extensions)
         {
             var picker = new Windows.Storage.Pickers.FileOpenPicker
@@ -463,6 +496,8 @@ namespace Group10
         {
             pendingAttachment = file;
             pendingAttachmentIsVideo = isVideo;
+            pendingAttachmentIsFile = false;
+            PendingFileBadge.Visibility = Visibility.Collapsed;
             PendingAttachmentImage.Source = preview;
             PendingVideoBadge.Visibility = isVideo ? Visibility.Visible : Visibility.Collapsed;
             PendingAttachmentText.Text = file.Name;
@@ -478,6 +513,8 @@ namespace Group10
         {
             pendingAttachment = null;
             pendingAttachmentIsVideo = false;
+            pendingAttachmentIsFile = false;
+            PendingFileBadge.Visibility = Visibility.Collapsed;
             PendingAttachmentImage.Source = null;
             PendingVideoBadge.Visibility = Visibility.Collapsed;
             PendingAttachmentPanel.Visibility = Visibility.Collapsed;
@@ -512,6 +549,92 @@ namespace Group10
                 Diagnostics.Error(wasLiked ? "The like could not be removed." : "The message could not be liked.", exception);
                 SetStatus(wasLiked ? "The like could not be removed." : "The message could not be liked.");
             }
+        }
+
+        private string FileConversationId(ChatGroup group)
+        {
+            return group.IsDirect ? JsonReader.DirectConversationId(currentUserId, group.DirectUserId) : group.Id;
+        }
+
+        // Shared files only carry an id, so names and sizes are looked up in one batch per conversation.
+        private async void ResolveFileNames(ChatGroup group)
+        {
+            if (group == null || api == null) return;
+            foreach (var message in messages)
+            {
+                SharedFileInfo known;
+                if (message.FileId != null && message.FileInfo == null && fileInfoCache.TryGetValue(message.FileId, out known)) message.FileInfo = known;
+            }
+            var ids = messages.Where(item => item.FileId != null && item.FileInfo == null && fileLookupsTried.Add(item.FileId)).Select(item => item.FileId).Distinct().ToList();
+            if (ids.Count == 0) return;
+            try
+            {
+                var found = await api.GetFileInfoAsync(FileConversationId(group), ids);
+                Diagnostics.Info("File details: " + found.Count + " of " + ids.Count);
+                foreach (var pair in found) fileInfoCache[pair.Key] = pair.Value;
+                foreach (var message in messages)
+                {
+                    SharedFileInfo info;
+                    if (message.FileId != null && found.TryGetValue(message.FileId, out info)) message.FileInfo = info;
+                }
+            }
+            catch (Exception exception)
+            {
+                foreach (var id in ids) fileLookupsTried.Remove(id);
+                Diagnostics.Info("File details unavailable (" + exception.Message + ")");
+            }
+        }
+
+        private async void MessageFile_Click(object sender, RoutedEventArgs e)
+        {
+            var message = (sender as FrameworkElement)?.Tag as ChatMessage;
+            var group = GroupsList.SelectedItem as ChatGroup;
+            if (message == null || message.FileId == null || group == null || api == null) return;
+            try
+            {
+                var name = SafeFileName(message.FileInfo?.Name) ?? "file";
+                var cache = await ApplicationData.Current.LocalCacheFolder.CreateFolderAsync("Files", CreationCollisionOption.OpenIfExists);
+                var folder = await cache.CreateFolderAsync(SafeFileName(message.FileId) ?? "file", CreationCollisionOption.OpenIfExists);
+                var file = await folder.TryGetItemAsync(name) as StorageFile;
+                if (file == null)
+                {
+                    SetStatus("Downloading " + name + "...");
+                    var bytes = await api.DownloadFileAsync(FileConversationId(group), message.FileId);
+                    file = await folder.CreateFileAsync(name, CreationCollisionOption.ReplaceExisting);
+                    await FileIO.WriteBytesAsync(file, bytes);
+                }
+                SetStatus(string.Empty);
+                if (!await Windows.System.Launcher.LaunchFileAsync(file))
+                {
+                    await Windows.System.Launcher.LaunchFileAsync(file, new Windows.System.LauncherOptions { DisplayApplicationPicker = true });
+                }
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Error("File could not be opened.", exception);
+                SetStatus("File could not be opened. " + (exception is GroupMeApiException ? exception.Message : string.Empty));
+            }
+        }
+
+        private static async void ClearFileCache()
+        {
+            try
+            {
+                var folder = await ApplicationData.Current.LocalCacheFolder.TryGetItemAsync("Files");
+                if (folder != null) await folder.DeleteAsync(StorageDeleteOption.PermanentDelete);
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Info("Downloaded files could not be cleared (" + exception.Message + ")");
+            }
+        }
+
+        private static string SafeFileName(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return null;
+            var invalid = System.IO.Path.GetInvalidFileNameChars();
+            var safe = new string(name.Select(c => invalid.Contains(c) ? '_' : c).ToArray()).Trim().TrimEnd('.');
+            return safe.Length == 0 ? null : (safe.Length > 120 ? safe.Substring(safe.Length - 120) : safe);
         }
 
         private void MessageImage_Tapped(object sender, Windows.UI.Xaml.Input.TappedRoutedEventArgs e)
@@ -659,6 +782,7 @@ namespace Group10
                     message.ApplyCurrentUser(currentUserId);
                     messages.Insert(0, message);
                 }
+                ResolveFileNames(conversation);
                 SetStatus(olderMessages.Count == 0 ? "No older messages." : "Older messages loaded.");
             }
             catch (Exception exception)
@@ -801,6 +925,9 @@ namespace Group10
             ShowProfile(null);
             groups.Clear();
             messages.Clear();
+            fileInfoCache.Clear();
+            fileLookupsTried.Clear();
+            ClearFileCache();
             ConversationTitle.Text = "Select a chat";
             AddGroupMemberButton.Visibility = Visibility.Collapsed;
             GroupMoreButton.Visibility = Visibility.Collapsed;
@@ -839,6 +966,7 @@ namespace Group10
                 if (selected != null && selected == conversation && AddMessage(message))
                 {
                     MessagesList.ScrollIntoView(message);
+                    if (message.FileId != null) ResolveFileNames(selected);
                     if (message.SenderId == typingUserId) HideTyping();
                     if (!message.IsMine) SendReadReceipt(selected);
                 }
@@ -961,6 +1089,7 @@ namespace Group10
             }
             if (updated.FavoritedBy.Count == 0 && existing.FavoritedBy.Count > 0) updated.SetLikes(existing.FavoritedBy.ToList(), currentUserId);
             updated.ReceiptText = existing.ReceiptText;
+            if (updated.FileId == existing.FileId) updated.FileInfo = existing.FileInfo;
             if (seenMessage == existing) seenMessage = updated;
             messages[messages.IndexOf(existing)] = updated;
         }
@@ -1087,6 +1216,7 @@ namespace Group10
                     else UpdateMessage(message);
                 }
                 if (newest != null && messages.Count > 0 && messages[messages.Count - 1] == newest) MessagesList.ScrollIntoView(newest);
+                if (newest != null) ResolveFileNames(conversation);
                 ApplyReadReceipt((latest as DirectMessageList)?.ReadReceipt);
                 if (newest != null && !newest.IsMine) SendReadReceipt(conversation);
             }
