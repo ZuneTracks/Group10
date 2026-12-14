@@ -1245,6 +1245,7 @@ namespace Group10
                 {
                     await MergeConversationsAsync();
                     await RefreshOpenConversationAsync();
+                    await RefreshJoinRequestsAsync(GroupsList.SelectedItem as ChatGroup);
                 }
                 catch (Exception exception)
                 {
@@ -1307,6 +1308,7 @@ namespace Group10
                     Diagnostics.Error("Chats could not be refreshed.", exception);
                 }
                 await RefreshOpenConversationAsync();
+                await RefreshJoinRequestsAsync(GroupsList.SelectedItem as ChatGroup);
             });
         }
 
@@ -1673,13 +1675,20 @@ namespace Group10
             if (!group.MembersLoaded) await LoadMembersAsync(group);
             if (GroupsList.SelectedItem == group) UpdateGroupMenu(group);
             if (!group.IsManagedBy(currentUserId) || GroupsList.SelectedItem != group) return;
+            await RefreshJoinRequestsAsync(group);
+        }
+
+        // Requests to join arrive without a live event, so this also runs with the periodic chat list check.
+        private async Task RefreshJoinRequestsAsync(ChatGroup group)
+        {
+            if (group == null || group.IsDirect || !group.IsManagedBy(currentUserId)) return;
             try
             {
                 var pending = await api.GetJoinRequestsAsync(group.Id);
                 if (GroupsList.SelectedItem != group) return;
+                if (pending.Count != joinRequests.Count) Diagnostics.Info(pending.Count + " join requests for group " + group.Id);
                 joinRequests.Clear();
                 foreach (var request in pending) joinRequests.Add(request);
-                if (pending.Count > 0) Diagnostics.Info(pending.Count + " join requests for group " + group.Id);
                 UpdateJoinRequestsBanner();
             }
             catch (Exception exception)
