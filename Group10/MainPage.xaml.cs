@@ -754,8 +754,13 @@ namespace Group10
             var text = string.IsNullOrWhiteSpace(message.Text) ? "Sent an attachment" : message.Text;
             var body = conversation.IsDirect ? text : message.SenderName + ": " + text;
             LiveTile.ShowMessage(conversation.Name, body);
-            if (isOpen && App.IsInForeground) return;
+            if (isOpen && App.IsInForeground)
+            {
+                Diagnostics.Info("Live tile updated from live update");
+                return;
+            }
             LiveTile.AddUnread(conversation.Id, 1);
+            Diagnostics.Info("Live tile updated from live update; badge +1");
             if (!App.IsInForeground) BackgroundSync.ShowMessageToast(conversation, conversation.Name, body);
             // Already counted here, so the background check shouldn't count it again.
             BackgroundSync.MarkSeen(conversation, message.Id);
