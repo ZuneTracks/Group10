@@ -39,6 +39,8 @@ namespace Group10
         // GroupMe clients resend typing about every second and treat a few quiet seconds as stopped.
         private static readonly TimeSpan TypingSendInterval = TimeSpan.FromSeconds(1);
         private readonly DispatcherTimer typingTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+        // GroupMe doesn't always send a live event for new groups, so re-check the chat list now and then.
+        private readonly DispatcherTimer chatListRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
         private DateTimeOffset lastTypingSent;
         private string typingUserId;
         private bool mergeRefreshPending;
@@ -54,6 +56,7 @@ namespace Group10
             DataTransferManager.GetForCurrentView().DataRequested += DiagnosticsShare_DataRequested;
             conversationRefreshTimer.Tick += async (sender, args) => await RefreshOpenConversationAsync();
             typingTimer.Tick += (sender, args) => HideTyping();
+            chatListRefreshTimer.Tick += (sender, args) => { if (App.IsInForeground) ScheduleChatListRefresh(); };
             Application.Current.Resuming += App_Resuming;
             LinkText.LinkClicked = HandleLink;
             Loaded += async (sender, args) =>
@@ -265,6 +268,7 @@ namespace Group10
                 push.Connected += Push_Connected;
                 push.OtherUserEvent += Push_OtherUserEvent;
                 _ = push.StartAsync(user.Id);
+                chatListRefreshTimer.Start();
                 _ = push.WatchConversationAsync(PushClient.ConversationChannel(GroupsList.SelectedItem as ChatGroup, currentUserId));
                 BackgroundSync.RememberUser(user.Id);
                 await BackgroundSync.UpdateRegistrationAsync();
@@ -1028,6 +1032,7 @@ namespace Group10
         private void SignOut()
         {
             conversationRefreshTimer.Stop();
+            chatListRefreshTimer.Stop();
             HideTyping();
             seenMessage = null;
             lastReadReceiptSent = null;
@@ -1076,6 +1081,11 @@ namespace Group10
                     groups.Insert(0, conversation);
                 }
 
+                if (conversation == null && !isDirect && !string.IsNullOrWhiteSpace(message.GroupId))
+                {
+                    Diagnostics.Info("Live message for a group not in the list; refreshing chats");
+                    ScheduleChatListRefresh();
+                }
                 if (conversation != null) UpdateConversationPreview(conversation, message);
                 UpdateTileForMessage(conversation, message, selected == conversation && (!isNarrow || showingConversation));
 
@@ -1217,7 +1227,12 @@ namespace Group10
         }
 
         // Invitations and other account events arrive as types we don't parse, so re-read the chat list instead.
-        private async void Push_OtherUserEvent(object sender, string type)
+        private void Push_OtherUserEvent(object sender, string type)
+        {
+            ScheduleChatListRefresh();
+        }
+
+        private async void ScheduleChatListRefresh()
         {
             if (mergeRefreshPending) return;
             mergeRefreshPending = true;
@@ -1273,7 +1288,7 @@ namespace Group10
                 RemoveConversation(group);
                 if (wasOpen) SetStatus(group.Name + " is no longer available. It was deleted or you were removed.");
             }
-            Diagnostics.Info("Chats refreshed after a live update; " + added + " new, " + gone.Count + " removed");
+            if (added + gone.Count > 0) Diagnostics.Info("Chats refreshed; " + added + " new, " + gone.Count + " removed");
         }
 
         private async void App_Resuming(object sender, object e)
