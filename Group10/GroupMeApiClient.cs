@@ -253,6 +253,18 @@ namespace Group10
             return JsonReader.ReadGroup((await GetAsync("groups/" + Uri.EscapeDataString(groupId))).ReadObject("response"));
         }
 
+        // Leaving a group is removing your own membership; membershipId is the member "id", not the user id.
+        public Task LeaveGroupAsync(string groupId, string membershipId)
+        {
+            return PostAsync("groups/" + Uri.EscapeDataString(groupId) + "/members/" + Uri.EscapeDataString(membershipId) + "/remove", null);
+        }
+
+        // Only the group's creator can delete it.
+        public Task DestroyGroupAsync(string groupId)
+        {
+            return PostAsync("groups/" + Uri.EscapeDataString(groupId) + "/destroy", null);
+        }
+
         // Not part of the documented public API: accepts a direct message request from someone new.
         public Task ApproveChatAsync(string otherUserId)
         {

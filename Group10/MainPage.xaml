@@ -91,6 +91,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Button x:Name="ConversationBackButton" Style="{StaticResource CommandGlyphButtonStyle}" Visibility="Collapsed" ToolTipService.ToolTip="Back" Click="ConversationBackButton_Click">
                         <TextBlock Text="&#xE72B;" FontFamily="Segoe MDL2 Assets" FontSize="16" />
@@ -112,6 +113,15 @@
                     </Button>
                     <Button x:Name="AddGroupMemberButton" Grid.Column="3" Style="{StaticResource CommandGlyphButtonStyle}" ToolTipService.ToolTip="Add people" Click="AddGroupMemberButton_Click">
                         <TextBlock Text="&#xE8FA;" FontFamily="Segoe MDL2 Assets" FontSize="18" />
+                    </Button>
+                    <Button x:Name="GroupMoreButton" Grid.Column="4" Style="{StaticResource CommandGlyphButtonStyle}" ToolTipService.ToolTip="More" AutomationProperties.Name="More">
+                        <TextBlock Text="&#xE712;" FontFamily="Segoe MDL2 Assets" FontSize="18" />
+                        <Button.Flyout>
+                            <MenuFlyout>
+                                <MenuFlyoutItem x:Name="LeaveGroupItem" Text="Leave group" Click="LeaveGroupItem_Click" />
+                                <MenuFlyoutItem x:Name="DeleteGroupItem" Text="Delete group" Click="DeleteGroupItem_Click" />
+                            </MenuFlyout>
+                        </Button.Flyout>
                     </Button>
                 </Grid>
                 <StackPanel Grid.Row="1">

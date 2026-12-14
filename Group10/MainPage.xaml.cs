@@ -316,6 +316,8 @@ namespace Group10
             ConversationInitials.Text = group.Initials;
             ConversationAvatar.ImageSource = group.Avatar;
             AddGroupMemberButton.Visibility = group.IsDirect ? Visibility.Collapsed : Visibility.Visible;
+            GroupMoreButton.Visibility = AddGroupMemberButton.Visibility;
+            UpdateGroupMenu(group);
             EmptyConversationText.Visibility = Visibility.Collapsed;
             JoinRequestsBanner.Visibility = Visibility.Collapsed;
             joinRequests.Clear();
@@ -787,6 +789,8 @@ namespace Group10
             groups.Clear();
             messages.Clear();
             ConversationTitle.Text = "Select a chat";
+            AddGroupMemberButton.Visibility = Visibility.Collapsed;
+            GroupMoreButton.Visibility = Visibility.Collapsed;
             ConversationInitials.Text = string.Empty;
             ConversationAvatar.ImageSource = null;
             EmptyConversationText.Visibility = Visibility.Visible;
@@ -1171,13 +1175,7 @@ namespace Group10
         {
             var group = GroupsList.SelectedItem as ChatGroup;
             if (group == null) return;
-            var confirm = new Windows.UI.Popups.MessageDialog(group.Name + " won't be able to message you or add you to groups.", "Block " + group.Name + "?");
-            confirm.Commands.Add(new Windows.UI.Popups.UICommand("block") { Id = true });
-            confirm.Commands.Add(new Windows.UI.Popups.UICommand("cancel") { Id = false });
-            confirm.DefaultCommandIndex = 1;
-            confirm.CancelCommandIndex = 1;
-            var choice = await confirm.ShowAsync();
-            if (choice != null && (bool)choice.Id) await RemoveMessageRequestAsync(true);
+            if (await ConfirmAsync("Block " + group.Name + "?", group.Name + " won't be able to message you or add you to groups.", "block")) await RemoveMessageRequestAsync(true);
         }
 
         private async Task RemoveMessageRequestAsync(bool block)
@@ -1190,18 +1188,7 @@ namespace Group10
                 if (block) await api.BlockUserAsync(group.DirectUserId);
                 await api.DeleteChatAsync(group.DirectUserId);
                 Diagnostics.Info((block ? "Blocked and deleted" : "Deleted") + " message request from " + group.DirectUserId);
-                conversationRefreshTimer.Stop();
-                GroupsList.SelectedItem = null;
-                groups.Remove(group);
-                messages.Clear();
-                MessageRequestPanel.Visibility = Visibility.Collapsed;
-                ComposerGrid.Visibility = Visibility.Visible;
-                ConversationTitle.Text = "Select a chat";
-                ConversationInitials.Text = string.Empty;
-                ConversationAvatar.ImageSource = null;
-                EmptyConversationText.Visibility = Visibility.Visible;
-                SetStatus(string.Empty);
-                ShowChatList();
+                RemoveConversation(group);
             }
             catch (Exception exception)
             {
@@ -1209,6 +1196,90 @@ namespace Group10
                 SetStatus("The request could not be " + (block ? "blocked. " : "deleted. ") + (exception is GroupMeApiException ? exception.Message : string.Empty));
                 AcceptRequestButton.IsEnabled = DeleteRequestButton.IsEnabled = BlockRequestButton.IsEnabled = true;
             }
+        }
+
+        private void RemoveConversation(ChatGroup conversation)
+        {
+            conversationRefreshTimer.Stop();
+            if (GroupsList.SelectedItem == conversation) GroupsList.SelectedItem = null;
+            groups.Remove(conversation);
+            messages.Clear();
+            joinRequests.Clear();
+            HideTyping();
+            JoinRequestsBanner.Visibility = Visibility.Collapsed;
+            MessageRequestPanel.Visibility = Visibility.Collapsed;
+            ComposerGrid.Visibility = Visibility.Visible;
+            ConversationTitle.Text = "Select a chat";
+            AddGroupMemberButton.Visibility = Visibility.Collapsed;
+            GroupMoreButton.Visibility = Visibility.Collapsed;
+            ConversationInitials.Text = string.Empty;
+            ConversationAvatar.ImageSource = null;
+            EmptyConversationText.Visibility = Visibility.Visible;
+            SetStatus(string.Empty);
+            ShowChatList();
+        }
+
+        // GroupMe doesn't let the owner leave their own group, so they get Delete instead.
+        private void UpdateGroupMenu(ChatGroup group)
+        {
+            var isOwner = !group.IsDirect && (group.CreatorUserId == currentUserId
+                || group.Members.Exists(member => member.UserId == currentUserId && member.Roles.Contains("owner")));
+            LeaveGroupItem.Visibility = isOwner ? Visibility.Collapsed : Visibility.Visible;
+            DeleteGroupItem.Visibility = isOwner ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private async void LeaveGroupItem_Click(object sender, RoutedEventArgs e)
+        {
+            var group = GroupsList.SelectedItem as ChatGroup;
+            if (group == null || group.IsDirect || api == null) return;
+            if (!await ConfirmAsync("Leave " + group.Name + "?", "You'll stop getting its messages. Someone in the group will need to add you back if you want to return.", "leave")) return;
+            try
+            {
+                if (!group.MembersLoaded) await LoadMembersAsync(group);
+                var membership = group.Members.FirstOrDefault(member => member.UserId == currentUserId);
+                if (membership == null || string.IsNullOrEmpty(membership.Id))
+                {
+                    SetStatus("Group10 couldn't find your membership in this group. Try again in a moment.");
+                    return;
+                }
+                await api.LeaveGroupAsync(group.Id, membership.Id);
+                Diagnostics.Info("Left group " + group.Id);
+                RemoveConversation(group);
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Error("Group " + group.Id + " could not be left.", exception);
+                SetStatus("You couldn't leave the group. " + (exception is GroupMeApiException ? exception.Message : string.Empty));
+            }
+        }
+
+        private async void DeleteGroupItem_Click(object sender, RoutedEventArgs e)
+        {
+            var group = GroupsList.SelectedItem as ChatGroup;
+            if (group == null || group.IsDirect || api == null) return;
+            if (!await ConfirmAsync("Delete " + group.Name + "?", "The group and its messages will be deleted for everyone. This can't be undone.", "delete")) return;
+            try
+            {
+                await api.DestroyGroupAsync(group.Id);
+                Diagnostics.Info("Deleted group " + group.Id);
+                RemoveConversation(group);
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Error("Group " + group.Id + " could not be deleted.", exception);
+                SetStatus("The group couldn't be deleted. " + (exception is GroupMeApiException ? exception.Message : string.Empty));
+            }
+        }
+
+        private static async Task<bool> ConfirmAsync(string title, string content, string action)
+        {
+            var dialog = new Windows.UI.Popups.MessageDialog(content, title);
+            dialog.Commands.Add(new Windows.UI.Popups.UICommand(action) { Id = true });
+            dialog.Commands.Add(new Windows.UI.Popups.UICommand("cancel") { Id = false });
+            dialog.DefaultCommandIndex = 1;
+            dialog.CancelCommandIndex = 1;
+            var choice = await dialog.ShowAsync();
+            return choice != null && (bool)choice.Id;
         }
 
         private async void JoinInviteButton_Click(object sender, RoutedEventArgs e)
@@ -1256,6 +1327,7 @@ namespace Group10
         private async Task LoadGroupDetailsAsync(ChatGroup group)
         {
             if (!group.MembersLoaded) await LoadMembersAsync(group);
+            if (GroupsList.SelectedItem == group) UpdateGroupMenu(group);
             if (!group.IsManagedBy(currentUserId) || GroupsList.SelectedItem != group) return;
             try
             {

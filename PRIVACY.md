@@ -9,7 +9,7 @@ Group10 is an independent UWP client for accessing a user's GroupMe account on W
 After the user signs in through GroupMe's OAuth page, Group10 receives a GroupMe access token. Group10 uses that token with the public GroupMe API only to perform actions initiated by the user. These include:
 
 - Reading the user's profile, groups, direct messages, and blocked users.
-- Sending messages, photos, and likes, and creating groups.
+- Sending messages, photos, and likes, and creating, leaving, and deleting groups.
 - Inviting members to groups.
 - Accepting, deleting, or blocking message requests; joining or declining group invitations; and approving or denying requests to join groups the user manages.
 - Updating the user's profile, profile photo, and SMS mode.
