@@ -108,7 +108,7 @@
                     <Button Grid.Column="2" Style="{StaticResource CommandGlyphButtonStyle}" ToolTipService.ToolTip="Load older messages" Click="LoadOlderMessagesButton_Click">
                         <TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" FontSize="18" />
                     </Button>
-                    <Button x:Name="AddGroupMemberButton" Grid.Column="3" Style="{StaticResource CommandGlyphButtonStyle}" ToolTipService.ToolTip="Invite a contact" Click="AddGroupMemberButton_Click">
+                    <Button x:Name="AddGroupMemberButton" Grid.Column="3" Style="{StaticResource CommandGlyphButtonStyle}" ToolTipService.ToolTip="Add people" Click="AddGroupMemberButton_Click">
                         <TextBlock Text="&#xE8FA;" FontFamily="Segoe MDL2 Assets" FontSize="18" />
                     </Button>
                 </Grid>
@@ -241,8 +241,8 @@
                             <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="16" />
                         </Button>
                     </Grid>
-                    <TextBlock Text="Choose a phone contact to label this chat, then enter that person's GroupMe user ID." Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,16" />
-                    <Button Content="CHOOSE PHONE CONTACT" Click="ChooseContactButton_Click" HorizontalAlignment="Left" />
+                    <TextBlock x:Name="DirectMessageIntroText" Text="Choose a phone contact to label this chat, then enter that person's GroupMe user ID." Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,16" />
+                    <Button x:Name="ChooseContactButton" Content="CHOOSE PHONE CONTACT" Click="ChooseContactButton_Click" HorizontalAlignment="Left" />
                     <TextBlock x:Name="SelectedContactText" Text="No phone contact selected" Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="13" TextTrimming="CharacterEllipsis" Margin="0,10,0,8" />
                     <TextBox x:Name="DirectUserIdBox" PlaceholderText="GroupMe user ID" />
                     <TextBlock Text="GroupMe does not provide a public contact directory, so the user ID is required to start a direct chat." Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,16" />
@@ -278,6 +278,57 @@
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <Button Content="CANCEL" Click="CancelCreateGroupButton_Click" />
                         <Button Content="CREATE" Background="{StaticResource Group10BlueBrush}" Foreground="{StaticResource Group10OnAccentBrush}" Margin="8,0,0,0" Click="CreateGroupButton_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            </ScrollViewer>
+        </Grid>
+
+        <Grid x:Name="AddPeoplePane" Visibility="Collapsed" Background="{ThemeResource Group10OverlayBrush}" Padding="16,24" Tapped="OverlayBackdrop_Tapped">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" VerticalAlignment="Center">
+            <Border Background="{ThemeResource Group10SurfaceBrush}" CornerRadius="8" Padding="20,12,12,20" MaxWidth="360" HorizontalAlignment="Center" Tapped="OverlayCard_Tapped">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="AddPeopleTitle" Text="Add people" Foreground="{ThemeResource Group10PrimaryTextBrush}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <Button Grid.Column="1" Style="{StaticResource CommandGlyphButtonStyle}" Foreground="{ThemeResource Group10SecondaryTextBrush}" ToolTipService.ToolTip="Close" Click="CancelAddPeopleButton_Click">
+                            <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="16" />
+                        </Button>
+                    </Grid>
+                    <TextBlock x:Name="AddPeopleChatsHeader" Text="People you chat with" Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="13" Margin="0,8,0,4" />
+                    <ListView x:Name="AddPeopleList" SelectionMode="None" IsItemClickEnabled="True" ItemClick="AddPeopleList_ItemClick" MaxHeight="220">
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid Width="36" Height="36" Margin="0,0,12,0">
+                                        <Ellipse Fill="{StaticResource Group10BlueBrush}" />
+                                        <TextBlock Text="{Binding Initials}" Foreground="{StaticResource Group10OnAccentBrush}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <Ellipse>
+                                            <Ellipse.Fill>
+                                                <ImageBrush ImageSource="{Binding Avatar}" Stretch="UniformToFill" />
+                                            </Ellipse.Fill>
+                                        </Ellipse>
+                                    </Grid>
+                                    <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="{ThemeResource Group10PrimaryTextBrush}" FontSize="15" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <TextBlock Text="Or invite someone by phone number or email" Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="13" Margin="0,12,0,8" />
+                    <TextBox x:Name="AddPeopleNameBox" PlaceholderText="Name" />
+                    <TextBox x:Name="AddPeopleContactBox" PlaceholderText="Phone number or email" InputScope="EmailNameOrAddress" Margin="0,8,0,0" />
+                    <Button x:Name="AddPeoplePickContactButton" Content="CHOOSE PHONE CONTACT" Click="AddPeoplePickContactButton_Click" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                    <TextBlock x:Name="AddPeopleStatusText" Foreground="{ThemeResource Group10ErrorTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,10" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="CANCEL" Click="CancelAddPeopleButton_Click" />
+                        <Button x:Name="AddPeopleInviteButton" Content="ADD" Background="{StaticResource Group10BlueBrush}" Foreground="{StaticResource Group10OnAccentBrush}" Margin="8,0,0,0" Click="AddPeopleInviteButton_Click" />
                     </StackPanel>
                 </StackPanel>
             </Border>

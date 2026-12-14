@@ -232,14 +232,17 @@ namespace Group10
             return "messages/" + Uri.EscapeDataString(conversationId).Replace("%2B", "+") + "/" + Uri.EscapeDataString(messageId);
         }
 
-        public Task AddMemberByPhoneAsync(string groupId, string nickname, string phoneNumber)
+        // GroupMe identifies a new member by exactly one of user ID, phone number or email.
+        public Task AddMemberAsync(string groupId, string nickname, string userId, string phoneNumber, string email)
         {
             var member = new JsonObject
             {
                 ["nickname"] = JsonValue.CreateStringValue(nickname),
-                ["phone_number"] = JsonValue.CreateStringValue(phoneNumber),
                 ["guid"] = JsonValue.CreateStringValue(Guid.NewGuid().ToString())
             };
+            if (!string.IsNullOrWhiteSpace(userId)) member["user_id"] = JsonValue.CreateStringValue(userId);
+            else if (!string.IsNullOrWhiteSpace(email)) member["email"] = JsonValue.CreateStringValue(email);
+            else member["phone_number"] = JsonValue.CreateStringValue(phoneNumber);
             var members = new JsonArray();
             members.Add(member);
             return PostAsync("groups/" + Uri.EscapeDataString(groupId) + "/members/add", new JsonObject { ["members"] = members });

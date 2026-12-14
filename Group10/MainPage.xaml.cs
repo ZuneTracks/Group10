@@ -300,6 +300,7 @@ namespace Group10
             else if (DiagnosticsPane.Visibility == Visibility.Visible) DiagnosticsPane.Visibility = Visibility.Collapsed;
             else if (DirectMessagePane.Visibility == Visibility.Visible) DirectMessagePane.Visibility = Visibility.Collapsed;
             else if (CreateGroupPane.Visibility == Visibility.Visible) CreateGroupPane.Visibility = Visibility.Collapsed;
+            else if (AddPeoplePane.Visibility == Visibility.Visible) AddPeoplePane.Visibility = Visibility.Collapsed;
             else if (isNarrow && showingConversation) ShowChatList();
             else return;
             e.Handled = true;
@@ -657,35 +658,111 @@ namespace Group10
             }
         }
 
-        private async void AddGroupMemberButton_Click(object sender, RoutedEventArgs e)
+        private static bool IsMobile
+        {
+            get { return Windows.System.Profile.AnalyticsInfo.VersionInfo.DeviceFamily == "Windows.Mobile"; }
+        }
+
+        private void AddGroupMemberButton_Click(object sender, RoutedEventArgs e)
         {
             var group = GroupsList.SelectedItem as ChatGroup;
             if (group == null || group.IsDirect || api == null)
             {
-                SetStatus("Select a group before inviting a contact.");
+                SetStatus("Select a group before adding people.");
                 return;
             }
 
+            var memberIds = new HashSet<string>(group.Members.Select(member => member.UserId).Where(id => !string.IsNullOrEmpty(id)));
+            var candidates = groups.Where(item => item.IsDirect && !item.Id.StartsWith("direct:") && !memberIds.Contains(item.DirectUserId)).OrderBy(item => item.Name).ToList();
+            AddPeopleList.ItemsSource = candidates;
+            AddPeopleList.Visibility = candidates.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            AddPeopleChatsHeader.Visibility = AddPeopleList.Visibility;
+            // Windows 10 desktop has no built-in contact picker, so it would only offer to find one in the Store.
+            AddPeoplePickContactButton.Visibility = IsMobile ? Visibility.Visible : Visibility.Collapsed;
+            AddPeopleTitle.Text = "Add people to " + group.Name;
+            AddPeopleNameBox.Text = string.Empty;
+            AddPeopleContactBox.Text = string.Empty;
+            AddPeopleStatusText.Text = string.Empty;
+            AddPeopleInviteButton.IsEnabled = true;
+            AddPeoplePane.Visibility = Visibility.Visible;
+        }
+
+        private async void AddPeopleList_ItemClick(object sender, ItemClickEventArgs e)
+        {
+            var person = e.ClickedItem as ChatGroup;
+            if (person != null) await AddPeopleAsync(person.Name, person.DirectUserId, null, null);
+        }
+
+        private async void AddPeoplePickContactButton_Click(object sender, RoutedEventArgs e)
+        {
             var picker = new ContactPicker();
             picker.DesiredFieldsWithContactFieldType.Add(ContactFieldType.PhoneNumber);
-            var contact = await picker.PickContactAsync();
-            var phone = contact == null ? null : contact.Phones.FirstOrDefault();
-            if (phone == null || string.IsNullOrWhiteSpace(phone.Number))
-            {
-                if (contact != null) SetStatus("The selected contact has no phone number.");
-                return;
-            }
-
+            picker.DesiredFieldsWithContactFieldType.Add(ContactFieldType.Email);
+            Contact contact;
             try
             {
-                await api.AddMemberByPhoneAsync(group.Id, contact.DisplayName, phone.Number);
-                SetStatus("Invitation sent to " + contact.DisplayName + ".");
+                contact = await picker.PickContactAsync();
             }
             catch (Exception exception)
             {
-                Diagnostics.Error("The contact could not be invited.", exception);
-                SetStatus("The contact could not be invited.");
+                Diagnostics.Error("Contact picker failed.", exception);
+                AddPeopleStatusText.Text = "Contacts couldn't be opened. Enter a phone number or email instead.";
+                return;
             }
+            if (contact == null) return;
+            AddPeopleNameBox.Text = contact.DisplayName ?? string.Empty;
+            var phone = contact.Phones.FirstOrDefault(item => !string.IsNullOrWhiteSpace(item.Number));
+            var email = contact.Emails.FirstOrDefault(item => !string.IsNullOrWhiteSpace(item.Address));
+            AddPeopleContactBox.Text = phone != null ? phone.Number : email != null ? email.Address : string.Empty;
+            AddPeopleStatusText.Text = phone == null && email == null ? "That contact has no phone number or email." : string.Empty;
+        }
+
+        private async void AddPeopleInviteButton_Click(object sender, RoutedEventArgs e)
+        {
+            var name = AddPeopleNameBox.Text.Trim();
+            var contact = AddPeopleContactBox.Text.Trim();
+            if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(contact))
+            {
+                AddPeopleStatusText.Text = "Enter a name and a phone number or email.";
+                return;
+            }
+
+            var isEmail = contact.Contains("@");
+            if (!isEmail && contact.Count(char.IsDigit) < 7)
+            {
+                AddPeopleStatusText.Text = "Enter a valid phone number or email.";
+                return;
+            }
+            await AddPeopleAsync(name, null, isEmail ? null : contact, isEmail ? contact : null);
+        }
+
+        private async Task AddPeopleAsync(string name, string userId, string phoneNumber, string email)
+        {
+            var group = GroupsList.SelectedItem as ChatGroup;
+            if (group == null || group.IsDirect || api == null) return;
+            AddPeopleInviteButton.IsEnabled = false;
+            AddPeopleStatusText.Text = string.Empty;
+            try
+            {
+                await api.AddMemberAsync(group.Id, name, userId, phoneNumber, email);
+                AddPeoplePane.Visibility = Visibility.Collapsed;
+                ConversationStatusText.Text = name + " was added to " + group.Name + ".";
+                Diagnostics.Info("Added a member to group " + group.Id);
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Error("The person could not be added.", exception);
+                AddPeopleStatusText.Text = name + " couldn't be added. Check the details and try again.";
+            }
+            finally
+            {
+                AddPeopleInviteButton.IsEnabled = true;
+            }
+        }
+
+        private void CancelAddPeopleButton_Click(object sender, RoutedEventArgs e)
+        {
+            AddPeoplePane.Visibility = Visibility.Collapsed;
         }
 
         private void SignOut()
@@ -945,6 +1022,12 @@ namespace Group10
             DirectUserIdBox.Text = string.Empty;
             SelectedContactText.Text = "No phone contact selected";
             DirectMessageStatusText.Text = string.Empty;
+            var canPickContacts = IsMobile;
+            ChooseContactButton.Visibility = canPickContacts ? Visibility.Visible : Visibility.Collapsed;
+            SelectedContactText.Visibility = ChooseContactButton.Visibility;
+            DirectMessageIntroText.Text = canPickContacts
+                ? "Choose a phone contact to label this chat, then enter that person's GroupMe user ID."
+                : "Enter the GroupMe user ID of the person you want to message.";
             DirectMessagePane.Visibility = Visibility.Visible;
         }
 
@@ -1135,6 +1218,10 @@ namespace Group10
             if (CreateGroupPane.Visibility == Visibility.Visible)
             {
                 CreateGroupStatusText.Text = message;
+            }
+            else if (AddPeoplePane.Visibility == Visibility.Visible)
+            {
+                AddPeopleStatusText.Text = message;
             }
             else if (DirectMessagePane.Visibility == Visibility.Visible)
             {
