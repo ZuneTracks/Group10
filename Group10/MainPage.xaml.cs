@@ -327,6 +327,7 @@ namespace Group10
             EmptyConversationText.Visibility = Visibility.Collapsed;
             JoinRequestsBanner.Visibility = Visibility.Collapsed;
             joinRequests.Clear();
+            ClearPendingAttachment();
             UpdateMessageRequestPanel(group);
             ShowConversation();
             HideTyping();
@@ -1167,7 +1168,9 @@ namespace Group10
                 if (api == null) return;
                 try
                 {
-                    await LoadConversationsAsync();
+                    // Pickers suspend the app on phones, so keep the open chat selected rather than rebuilding the list.
+                    await MergeConversationsAsync();
+                    if (App.IsInForeground) BackgroundSync.MarkSeen(groups);
                 }
                 catch (Exception exception)
                 {
