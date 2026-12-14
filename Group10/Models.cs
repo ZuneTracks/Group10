@@ -288,6 +288,7 @@ namespace Group10
         public string UserId { get; set; }
         public string Name { get; set; }
         public string ImageUrl { get; set; }
+        public string Detail { get; set; }
         public string Initials { get { return ImageService.Initials(Name); } }
         public ImageSource Avatar { get { return ImageService.Thumbnail(ImageUrl, 72); } }
     }

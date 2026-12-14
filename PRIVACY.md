@@ -18,7 +18,7 @@ Group10 never sees the user's GroupMe password; it is entered only on GroupMe's 
 
 Group10 also uses the following Windows features, only when the user chooses to:
 
-- **Contacts:** On phones, the Windows contact picker can be opened when the user adds people to a group or starts a direct message. Group10 receives only the name, phone number and email of the contact the user selects, and sends them to GroupMe only when the user adds that person to a group. Group10 does not read, store, or upload the user's address book.
+- **Contacts:** On phones, the Windows contact picker can be opened when the user adds people to a group. Group10 receives only the name, phone number and email of the contact the user selects, and sends them to GroupMe only when the user adds that person to a group. Group10 does not read, store, or upload the user's address book.
 - **Photos:** When the user attaches a photo or changes a profile photo, the selected image is uploaded to GroupMe's image service. Group10 does not otherwise access the user's pictures.
 - **Videos:** When the user attaches a video, the selected file is uploaded to GroupMe's video service for processing and sharing. Group10 does not otherwise access the user's videos.
 - **Maps:** Opening a shared location passes its coordinates to the Windows Maps app.

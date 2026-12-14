@@ -19,7 +19,7 @@ Group10 is a native UWP app targeting Windows 10 Mobile build 15063 (Creators Up
 **Groups and people**
 - Create groups, with an optional share link
 - Add members to a group
-- Start a direct message, using a phone contact to label the chat
+- Start a direct message with anyone from your groups, or by tapping a sender's picture in a group chat
 - View and unblock blocked users
 
 **Profile and settings**

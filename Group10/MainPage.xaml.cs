@@ -1017,18 +1017,83 @@ namespace Group10
             }
         }
 
+        private List<KnownUser> directPeople = new List<KnownUser>();
+
         private void NewDirectMessageButton_Click(object sender, RoutedEventArgs e)
         {
-            DirectUserIdBox.Text = string.Empty;
-            SelectedContactText.Text = "No phone contact selected";
-            DirectMessageStatusText.Text = string.Empty;
-            var canPickContacts = IsMobile;
-            ChooseContactButton.Visibility = canPickContacts ? Visibility.Visible : Visibility.Collapsed;
-            SelectedContactText.Visibility = ChooseContactButton.Visibility;
-            DirectMessageIntroText.Text = canPickContacts
-                ? "Choose a phone contact to label this chat, then enter that person's GroupMe user ID."
-                : "Enter the GroupMe user ID of the person you want to message.";
+            // GroupMe's API has no people search, so offer everyone from the user's groups.
+            directPeople = groups.Where(item => !item.IsDirect)
+                .SelectMany(group => group.Members.Select(member => new { group, member }))
+                .Where(pair => !string.IsNullOrEmpty(pair.member.UserId) && pair.member.UserId != currentUserId)
+                .GroupBy(pair => pair.member.UserId)
+                .Select(shared => new KnownUser
+                {
+                    UserId = shared.Key,
+                    Name = shared.First().member.Nickname,
+                    ImageUrl = shared.Select(pair => pair.member.ImageUrl).FirstOrDefault(url => !string.IsNullOrWhiteSpace(url)),
+                    Detail = shared.Count() == 1 ? shared.First().group.Name : "In " + shared.Count() + " of your groups"
+                })
+                .OrderBy(person => person.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+            DirectSearchBox.Text = string.Empty;
+            ShowDirectPeople();
             DirectMessagePane.Visibility = Visibility.Visible;
+        }
+
+        private void DirectSearchBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            ShowDirectPeople();
+        }
+
+        private void ShowDirectPeople()
+        {
+            var query = DirectSearchBox.Text.Trim();
+            var matches = string.IsNullOrEmpty(query)
+                ? directPeople
+                : directPeople.Where(person => (person.Name ?? string.Empty).IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0).ToList();
+            DirectPeopleList.ItemsSource = matches;
+            DirectMessageStatusText.Text = directPeople.Count == 0
+                ? "No one to show yet. Add people to a group by phone number or email, then message them from here."
+                : matches.Count == 0 ? "No one in your groups matches \"" + query + "\"." : string.Empty;
+        }
+
+        private void DirectPeopleList_ItemClick(object sender, ItemClickEventArgs e)
+        {
+            var person = e.ClickedItem as KnownUser;
+            if (person == null) return;
+            DirectMessagePane.Visibility = Visibility.Collapsed;
+            OpenDirectChat(person.UserId, person.Name, person.ImageUrl);
+        }
+
+        private void SenderAvatar_Tapped(object sender, Windows.UI.Xaml.Input.TappedRoutedEventArgs e)
+        {
+            var message = (sender as FrameworkElement)?.DataContext as ChatMessage;
+            if (message == null || message.IsSystem || message.IsMine || string.IsNullOrEmpty(message.SenderId) || message.SenderId == currentUserId) return;
+            if (message.SenderId == "system" || message.SenderId == "calendar") return;
+            e.Handled = true;
+            var selected = GroupsList.SelectedItem as ChatGroup;
+            if (selected == null || selected.IsDirect) return;
+            var member = selected.Members.FirstOrDefault(item => item.UserId == message.SenderId);
+            OpenDirectChat(message.SenderId, member?.Nickname ?? message.SenderName, member?.ImageUrl);
+        }
+
+        private void OpenDirectChat(string userId, string name, string imageUrl)
+        {
+            var conversation = groups.FirstOrDefault(item => item.DirectUserId == userId);
+            if (conversation == null)
+            {
+                conversation = new ChatGroup
+                {
+                    Id = "direct:" + userId,
+                    DirectUserId = userId,
+                    Name = name,
+                    ImageUrl = imageUrl,
+                    Description = "Direct message"
+                };
+                groups.Insert(0, conversation);
+                AppSession.Remember(userId, name, imageUrl);
+            }
+            GroupsList.SelectedItem = conversation;
         }
 
         private void NewGroupButton_Click(object sender, RoutedEventArgs e)
@@ -1038,17 +1103,6 @@ namespace Group10
             GroupShareToggle.IsOn = false;
             CreateGroupStatusText.Text = string.Empty;
             CreateGroupPane.Visibility = Visibility.Visible;
-        }
-
-        private async void ChooseContactButton_Click(object sender, RoutedEventArgs e)
-        {
-            var picker = new ContactPicker();
-            picker.DesiredFieldsWithContactFieldType.Add(ContactFieldType.PhoneNumber);
-            var contact = await picker.PickContactAsync();
-            if (contact != null)
-            {
-                SelectedContactText.Text = contact.DisplayName;
-            }
         }
 
         private void OverlayBackdrop_Tapped(object sender, Windows.UI.Xaml.Input.TappedRoutedEventArgs e)
@@ -1093,41 +1147,6 @@ namespace Group10
                 Diagnostics.Error("The group could not be created.", exception);
                 SetStatus("The group could not be created.");
             }
-        }
-
-        private void StartDirectMessageButton_Click(object sender, RoutedEventArgs e)
-        {
-            var directUserId = DirectUserIdBox.Text.Trim();
-            if (string.IsNullOrWhiteSpace(directUserId))
-            {
-                SetStatus("Enter the contact's GroupMe user ID.");
-                return;
-            }
-
-            if (string.Equals(directUserId, currentUserId, StringComparison.Ordinal))
-            {
-                SetStatus("Choose another GroupMe user.");
-                return;
-            }
-
-            var contactName = SelectedContactText.Text == "No phone contact selected"
-                ? directUserId
-                : SelectedContactText.Text;
-            var conversation = groups.FirstOrDefault(item => item.DirectUserId == directUserId);
-            if (conversation == null)
-            {
-                conversation = new ChatGroup
-                {
-                    Id = "direct:" + directUserId,
-                    DirectUserId = directUserId,
-                    Name = contactName,
-                    Description = "Direct message"
-                };
-                groups.Insert(0, conversation);
-            }
-
-            DirectMessagePane.Visibility = Visibility.Collapsed;
-            GroupsList.SelectedItem = conversation;
         }
 
         private static bool TryGetToken(string responseData, out string token)
