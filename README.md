@@ -88,6 +88,8 @@ Group10 ships with a registered GroupMe Client ID. To use your own:
 
 Sign-in uses `WebAuthenticationBroker` with GroupMe's OAuth page, so Group10 never sees the user's password. GroupMe returns the access token directly to the app, so no client secret is needed.
 
+The "Register" link on GroupMe's OAuth page uses a legacy sign-up form that GroupMe's server answers with "internal error". New users should create an account at [web.groupme.com/signup](https://web.groupme.com/signup) instead; the sign-in screen links there.
+
 ## Project layout
 
 | File | Purpose |

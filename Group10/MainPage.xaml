@@ -220,6 +220,8 @@
                     </StackPanel>
                 </Border>
                 <Button x:Name="SignInButton" Content="CONTINUE WITH GROUPME" Background="White" Foreground="{StaticResource Group10DarkBlueBrush}" FontWeight="SemiBold" Height="46" Click="SignInButton_Click" />
+                <TextBlock Text="New to GroupMe? Create your account on GroupMe's website, then come back and sign in." Foreground="#DDEFFC" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" Margin="0,16,0,0" />
+                <HyperlinkButton Content="Create a GroupMe account" NavigateUri="https://web.groupme.com/signup" Foreground="{StaticResource Group10OnAccentBrush}" FontWeight="SemiBold" HorizontalAlignment="Center" />
                 <TextBlock x:Name="StatusText" Foreground="{StaticResource Group10OnAccentBrush}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Margin="12,14,12,0" />
                 <HyperlinkButton Content="Diagnostics" Foreground="#DDEFFC" FontSize="12" HorizontalAlignment="Center" Margin="0,10,0,0" Click="DiagnosticsButton_Click" />
             </StackPanel>
