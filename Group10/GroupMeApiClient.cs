@@ -233,19 +233,43 @@ namespace Group10
         }
 
         // GroupMe identifies a new member by exactly one of user ID, phone number or email.
-        public Task AddMemberAsync(string groupId, string nickname, string userId, string phoneNumber, string email)
+        // Adding is asynchronous: GroupMe returns a results_id, and only members listed in its results were added.
+        // Returns true when added, false when GroupMe refused, and null when the result couldn't be confirmed.
+        public async Task<bool?> AddMemberAsync(string groupId, string nickname, string userId, string phoneNumber, string email)
         {
+            var guid = Guid.NewGuid().ToString();
             var member = new JsonObject
             {
                 ["nickname"] = JsonValue.CreateStringValue(nickname),
-                ["guid"] = JsonValue.CreateStringValue(Guid.NewGuid().ToString())
+                ["guid"] = JsonValue.CreateStringValue(guid)
             };
             if (!string.IsNullOrWhiteSpace(userId)) member["user_id"] = JsonValue.CreateStringValue(userId);
             else if (!string.IsNullOrWhiteSpace(email)) member["email"] = JsonValue.CreateStringValue(email);
             else member["phone_number"] = JsonValue.CreateStringValue(phoneNumber);
             var members = new JsonArray();
             members.Add(member);
-            return PostAsync("groups/" + Uri.EscapeDataString(groupId) + "/members/add", new JsonObject { ["members"] = members });
+            var reply = await PostAsync("groups/" + Uri.EscapeDataString(groupId) + "/members/add", new JsonObject { ["members"] = members });
+            var resultsId = reply.ReadObject("response").ReadString("results_id");
+            if (string.IsNullOrWhiteSpace(resultsId)) return null;
+
+            for (var attempt = 0; attempt < 10; attempt++)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1));
+                JsonObject results;
+                try
+                {
+                    results = await GetAsync("groups/" + Uri.EscapeDataString(groupId) + "/members/results/" + Uri.EscapeDataString(resultsId));
+                }
+                catch (GroupMeApiException exception) when (exception.StatusCode == HttpStatusCode.ServiceUnavailable)
+                {
+                    continue;
+                }
+                return results.ReadObject("response").ReadArray("members")
+                    .Where(item => item.ValueType == JsonValueType.Object)
+                    .Select(item => item.GetObject())
+                    .Any(item => item.ReadString("guid") == guid || (!string.IsNullOrWhiteSpace(userId) && item.ReadString("user_id") == userId));
+            }
+            return null;
         }
 
         public async Task<ChatGroup> GetGroupAsync(string groupId)

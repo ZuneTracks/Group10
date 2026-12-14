@@ -753,10 +753,20 @@ namespace Group10
             AddPeopleStatusText.Text = string.Empty;
             try
             {
-                await api.AddMemberAsync(group.Id, name, userId, phoneNumber, email);
+                AddPeopleStatusText.Text = "Adding " + name + "\u2026";
+                var added = await api.AddMemberAsync(group.Id, name, userId, phoneNumber, email);
+                Diagnostics.Info("Add member to group " + group.Id + ": " + (added == true ? "added" : added == false ? "refused by GroupMe" : "not confirmed"));
+                if (added == false)
+                {
+                    AddPeopleStatusText.Text = "GroupMe didn't add " + name + " to " + group.Name + ".";
+                    return;
+                }
                 AddPeoplePane.Visibility = Visibility.Collapsed;
-                ConversationStatusText.Text = name + " was added to " + group.Name + ".";
-                Diagnostics.Info("Added a member to group " + group.Id);
+                ConversationStatusText.Text = added == true
+                    ? name + " was added to " + group.Name + "."
+                    : "Asked GroupMe to add " + name + " to " + group.Name + ".";
+                group.MembersLoaded = false;
+                _ = LoadGroupDetailsAsync(group);
             }
             catch (Exception exception)
             {
