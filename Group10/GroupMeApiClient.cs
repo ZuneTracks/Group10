@@ -219,6 +219,17 @@ namespace Group10
             return JsonReader.ReadGroup(payload.ReadObject("response") ?? new JsonObject());
         }
 
+        // Joins through a group's share link. Returns null when the group requires approval and the
+        // request is still waiting for an owner or admin.
+        public async Task<ChatGroup> JoinGroupAsync(string groupId, string shareToken)
+        {
+            var payload = await PostAsync("groups/" + Uri.EscapeDataString(groupId) + "/join/" + Uri.EscapeDataString(shareToken), null);
+            var group = payload?.ReadObject("response")?.ReadObject("group");
+            if (group == null) return null;
+            var joined = JsonReader.ReadGroup(group);
+            return string.IsNullOrEmpty(joined.Id) ? null : joined;
+        }
+
         public Task LikeMessageAsync(string conversationId, string messageId)
         {
             return PostAsync(LikePath(conversationId, messageId) + "/like", null);

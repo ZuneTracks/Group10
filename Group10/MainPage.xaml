@@ -2,6 +2,7 @@
     x:Class="Group10.MainPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Group10"
     NavigationCacheMode="Required"
     Background="{ThemeResource Group10CanvasBrush}">
     <Grid>
@@ -191,7 +192,7 @@
                                                     <TextBlock Text="{Binding FileText}" Foreground="{ThemeResource Group10AccentTextBrush}" TextWrapping="Wrap" Margin="8,0,0,0" VerticalAlignment="Center" />
                                                 </StackPanel>
                                             </Button>
-                                            <TextBlock Text="{Binding Text}" Visibility="{Binding TextVisibility}" Foreground="{ThemeResource Group10PrimaryTextBrush}" TextWrapping="WrapWholeWords" IsTextSelectionEnabled="True" />
+                                            <TextBlock local:LinkText.Text="{Binding Text}" Tag="{ThemeResource Group10AccentTextBrush}" Visibility="{Binding TextVisibility}" Foreground="{ThemeResource Group10PrimaryTextBrush}" TextWrapping="WrapWholeWords" IsTextSelectionEnabled="True" />
                                             <HyperlinkButton Content="{Binding LocationText}" Foreground="{ThemeResource Group10AccentTextBrush}" Visibility="{Binding LocationVisibility}" Tag="{Binding}" Padding="0" Click="MessageLocation_Click" />
                                             <StackPanel Visibility="{Binding InviteVisibility}" MinWidth="200" Margin="0,2,0,2">
                                                 <StackPanel Orientation="Horizontal">

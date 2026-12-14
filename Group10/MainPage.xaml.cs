@@ -55,6 +55,7 @@ namespace Group10
             conversationRefreshTimer.Tick += async (sender, args) => await RefreshOpenConversationAsync();
             typingTimer.Tick += (sender, args) => HideTyping();
             Application.Current.Resuming += App_Resuming;
+            LinkText.LinkClicked = HandleLink;
             Loaded += async (sender, args) =>
             {
                 if (initialized) return;
@@ -114,6 +115,57 @@ namespace Group10
             base.OnNavigatedFrom(e);
             SystemNavigationManager.GetForCurrentView().BackRequested -= MainPage_BackRequested;
             CloseMediaViewer();
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex JoinLinkPattern = new System.Text.RegularExpressions.Regex(
+            @"^https?://(?:[a-z]+\.)?groupme\.com/join_group/(\d+)/([A-Za-z0-9_-]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        // GroupMe share links join the group here instead of opening the browser.
+        private bool HandleLink(Uri uri)
+        {
+            var match = JoinLinkPattern.Match(uri.AbsoluteUri);
+            if (!match.Success || api == null) return false;
+            var _ = JoinGroupFromLinkAsync(match.Groups[1].Value, match.Groups[2].Value);
+            return true;
+        }
+
+        private async Task JoinGroupFromLinkAsync(string groupId, string shareToken)
+        {
+            var existing = groups.FirstOrDefault(item => !item.IsDirect && item.Id == groupId);
+            if (existing != null)
+            {
+                OpenConversation(existing);
+                return;
+            }
+
+            var confirm = new ContentDialog
+            {
+                Title = "Join group?",
+                Content = "Join this GroupMe group using its share link?",
+                PrimaryButtonText = "Join",
+                SecondaryButtonText = "Cancel"
+            };
+            if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
+
+            try
+            {
+                SetStatus("Joining group...");
+                var joined = await api.JoinGroupAsync(groupId, shareToken);
+                Diagnostics.Info("Joined group " + groupId + " from a share link" + (joined == null ? " (waiting for approval)." : "."));
+                if (joined == null)
+                {
+                    SetStatus("Your request to join was sent. A group admin needs to approve it.");
+                    return;
+                }
+                joined.MembersLoaded = joined.Members != null && joined.Members.Count > 0;
+                SetStatus("You joined " + joined.Name + ".");
+                OpenConversation(joined);
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Error("The group could not be joined from its share link.", exception);
+                SetStatus("The group could not be joined. " + (exception is GroupMeApiException ? exception.Message : string.Empty));
+            }
         }
 
         private void OpenConversation(ChatGroup conversation)
