@@ -73,6 +73,7 @@ namespace Group10
         private string preview;
         private DateTimeOffset lastActivity;
         private ImageSource avatar;
+        private bool requiresApproval;
 
         public string Id { get; set; }
         public string DirectUserId { get; set; }
@@ -81,7 +82,23 @@ namespace Group10
         public string LastMessageId { get; set; }
         public string LastSenderId { get; set; }
         public List<GroupMember> Members { get; set; } = new List<GroupMember>();
+        public bool MembersLoaded { get; set; }
         public bool IsDirect { get { return !string.IsNullOrWhiteSpace(DirectUserId); } }
+
+        // Not part of the documented public API: a direct message from someone new waits for the recipient to accept it.
+        public bool RequiresApproval
+        {
+            get { return requiresApproval; }
+            set { if (SetProperty(ref requiresApproval, value)) OnPropertyChanged("RequestVisibility"); }
+        }
+
+        public Visibility RequestVisibility { get { return RequiresApproval ? Visibility.Visible : Visibility.Collapsed; } }
+
+        public bool IsManagedBy(string userId)
+        {
+            if (string.IsNullOrEmpty(userId)) return false;
+            return CreatorUserId == userId || Members.Exists(member => member.UserId == userId && member.IsAdmin);
+        }
 
         public string Name
         {
@@ -141,6 +158,7 @@ namespace Group10
         private ImageSource avatar;
         private ImageSource image;
         private string receiptText;
+        private string inviteState;
 
         public ChatMessage()
         {
@@ -177,6 +195,44 @@ namespace Group10
         }
         public bool IsEdited { get; set; }
         public string Initials { get { return ImageService.Initials(SenderName); } }
+
+        // Not part of the documented public API: group invitations arrive as a direct message attachment.
+        public string InviteId { get; set; }
+        public string InviteVersion { get; set; }
+        public string InviteGroupId { get; set; }
+        public string InviteGroupName { get; set; }
+
+        public string InviteState
+        {
+            get { return inviteState; }
+            set
+            {
+                if (!SetProperty(ref inviteState, value)) return;
+                OnPropertyChanged("InviteStatusText");
+                OnPropertyChanged("InviteActionsVisibility");
+            }
+        }
+
+        public Visibility InviteVisibility { get { return string.IsNullOrEmpty(InviteId) ? Visibility.Collapsed : Visibility.Visible; } }
+        public Visibility InviteActionsVisibility
+        {
+            get { return !IsMine && InviteState == "invited" && !string.IsNullOrEmpty(InviteVersion) ? Visibility.Visible : Visibility.Collapsed; }
+        }
+
+        public string InviteStatusText
+        {
+            get
+            {
+                switch (InviteState)
+                {
+                    case "joined": return "Joined";
+                    case "declined": return "Declined";
+                    case "expired": return "This invitation has expired.";
+                    case "removed": return "This invitation is no longer available.";
+                    default: return IsMine ? "Invitation sent" : "You're invited to join this group.";
+                }
+            }
+        }
 
         public ImageSource Avatar
         {
@@ -289,6 +345,19 @@ namespace Group10
         public string Name { get; set; }
         public string ImageUrl { get; set; }
         public string Detail { get; set; }
+        public string Initials { get { return ImageService.Initials(Name); } }
+        public ImageSource Avatar { get { return ImageService.Thumbnail(ImageUrl, 72); } }
+    }
+
+    // Not part of the documented public API: someone asking to join a group that requires approval.
+    public sealed class JoinRequest
+    {
+        public string MembershipId { get; set; }
+        public string UserId { get; set; }
+        public string Name { get; set; }
+        public string ImageUrl { get; set; }
+        public string Answer { get; set; }
+        public string Detail { get { return string.IsNullOrWhiteSpace(Answer) ? "Wants to join" : "\u201C" + Answer.Trim() + "\u201D"; } }
         public string Initials { get { return ImageService.Initials(Name); } }
         public ImageSource Avatar { get { return ImageService.Thumbnail(ImageUrl, 72); } }
     }

@@ -20,6 +20,9 @@ Group10 is a native UWP app targeting Windows 10 Mobile build 15063 (Creators Up
 - Create groups, with an optional share link
 - Add members to a group
 - Start a direct message with anyone from your groups, or by tapping a sender's picture in a group chat
+- Message requests: accept, delete, or block people who message you for the first time
+- Group invitations sent to you in a direct message can be joined or declined right in the chat
+- Group owners and admins can approve or deny join requests for groups that require approval
 - View and unblock blocked users
 
 **Profile and settings**
@@ -46,6 +49,8 @@ GroupMe's public API has no Windows push notification (WNS) support. Group10 use
 Video sending is the first exception to using only the documented API. It uses the video service GroupMe's own apps use (`video.groupme.com`, described in the community [OpenGM docs](https://groupme-js.github.io/GroupMeCommunityDocs/api/uploads/video/)). GroupMe could change it without notice.
 
 The open chat's push channel (`/group/{id}` or `/direct_message/{a}_{b}`) is also undocumented. Group10 uses it for typing indicators, live edits, deletions and likes, and Seen receipts in direct messages. Opening a direct message sends a read receipt to GroupMe, as GroupMe's own apps do. If GroupMe changes these, the 15-second refresh still keeps chats up to date.
+
+Requests also use undocumented endpoints from GroupMe's own apps (described in the community [OpenGM docs](https://groupme-js.github.io/GroupMeCommunityDocs/)): `chats/{id}/approve` and `DELETE chats/{id}` for message requests, `group_invites/{id}/join` and `/decline` for group invitations, and `groups/{id}/pending_memberships` with `members/{id}/approval` for join requests. GroupMe could change these without notice.
 
 ## Requirements
 

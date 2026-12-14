@@ -248,6 +248,62 @@ namespace Group10
             return PostAsync("groups/" + Uri.EscapeDataString(groupId) + "/members/add", new JsonObject { ["members"] = members });
         }
 
+        public async Task<ChatGroup> GetGroupAsync(string groupId)
+        {
+            return JsonReader.ReadGroup((await GetAsync("groups/" + Uri.EscapeDataString(groupId))).ReadObject("response"));
+        }
+
+        // Not part of the documented public API: accepts a direct message request from someone new.
+        public Task ApproveChatAsync(string otherUserId)
+        {
+            return PostAsync(ChatPath(otherUserId) + "/approve", null);
+        }
+
+        // Not part of the documented public API: deletes a direct message request without replying.
+        public async Task DeleteChatAsync(string otherUserId)
+        {
+            using (var response = await client.DeleteAsync(BaseAddress + ChatPath(otherUserId)))
+            {
+                await ReadResponseAsync(response);
+            }
+        }
+
+        private string ChatPath(string otherUserId)
+        {
+            return "chats/" + Uri.EscapeDataString(JsonReader.DirectConversationId(CurrentUserId, otherUserId)).Replace("%2B", "+");
+        }
+
+        // Not part of the documented public API: accepts or declines a group invitation sent in a direct message.
+        public Task RespondToGroupInviteAsync(ChatMessage invite, string conversationId, bool join)
+        {
+            var path = "group_invites/" + Uri.EscapeDataString(invite.InviteId) + (join ? "/join" : "/decline")
+                + "?invite_version=" + Uri.EscapeDataString(invite.InviteVersion ?? string.Empty)
+                + "&message_id=" + Uri.EscapeDataString(invite.Id ?? string.Empty)
+                + "&conversation_id=" + Uri.EscapeDataString(conversationId).Replace("%2B", "+");
+            return PostAsync(path, join ? null : new JsonObject());
+        }
+
+        // Not part of the documented public API: people waiting for approval to join a group.
+        public async Task<IReadOnlyList<JoinRequest>> GetJoinRequestsAsync(string groupId)
+        {
+            var response = await GetAsync("groups/" + Uri.EscapeDataString(groupId) + "/pending_memberships");
+            IJsonValue items;
+            JsonArray list = null;
+            if (response != null && response.TryGetValue("response", out items) && items.ValueType == JsonValueType.Array) list = items.GetArray();
+            return (list ?? new JsonArray())
+                .Where(item => item.ValueType == JsonValueType.Object)
+                .Select(item => JsonReader.ReadJoinRequest(item.GetObject()))
+                .Where(request => !string.IsNullOrEmpty(request.MembershipId))
+                .ToList();
+        }
+
+        // Not part of the documented public API: only group owners and admins may approve or deny join requests.
+        public Task RespondToJoinRequestAsync(string groupId, string membershipId, bool approve)
+        {
+            return PostAsync("groups/" + Uri.EscapeDataString(groupId) + "/members/" + Uri.EscapeDataString(membershipId) + "/approval",
+                new JsonObject { ["approval"] = JsonValue.CreateBooleanValue(approve) });
+        }
+
         // GroupMe only accepts image attachments hosted on its own image service.
         public async Task<string> UploadImageAsync(byte[] imageBytes, string contentType)
         {

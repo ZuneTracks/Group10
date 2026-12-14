@@ -11,6 +11,7 @@ After the user signs in through GroupMe's OAuth page, Group10 receives a GroupMe
 - Reading the user's profile, groups, direct messages, and blocked users.
 - Sending messages, photos, and likes, and creating groups.
 - Inviting members to groups.
+- Accepting, deleting, or blocking message requests; joining or declining group invitations; and approving or denying requests to join groups the user manages.
 - Updating the user's profile, profile photo, and SMS mode.
 - Blocking and unblocking users.
 
@@ -48,6 +49,7 @@ Group10 communicates directly with GroupMe's servers:
 - `video.groupme.com` for video uploads.
 - `push.groupme.com` for live message updates and typing indicators. While you type in a chat, Group10 tells the chat members you are typing.
 - `api.groupme.com` / `v2.groupme.com` read receipts. Opening a direct message tells the other person you have seen it.
+- `api.groupme.com` request endpoints used by GroupMe's own apps. Your answer to a message request, group invitation or join request is sent to GroupMe only when you tap a button.
 
 Profile pictures and shared images are downloaded from GroupMe's image servers.
 

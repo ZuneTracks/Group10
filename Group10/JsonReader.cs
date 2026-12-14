@@ -85,10 +85,17 @@ namespace Group10
                             message.Longitude = attachment.ReadNumber("lng");
                         }
                         break;
+                    case "group_invite":
+                        message.InviteId = attachment.ReadString("invite_id");
+                        message.InviteVersion = attachment.ReadString("invite_version");
+                        message.InviteGroupId = attachment.ReadString("group_id");
+                        message.InviteGroupName = attachment.ReadString("group_name", "a group");
+                        message.InviteState = attachment.ReadString("state", "invited");
+                        break;
                 }
             }
 
-            if (string.IsNullOrWhiteSpace(message.Text) && message.ImageUrl == null && message.VideoUrl == null && !message.Latitude.HasValue)
+            if (string.IsNullOrWhiteSpace(message.Text) && message.ImageUrl == null && message.VideoUrl == null && !message.Latitude.HasValue && message.InviteId == null)
             {
                 message.Text = DescribeAttachments(value.ReadArray("attachments"));
             }
@@ -162,7 +169,8 @@ namespace Group10
                 Name = otherUser.ReadString("name", "GroupMe user"),
                 Description = "Direct message",
                 ImageUrl = otherUser.ReadString("avatar_url"),
-                LastActivity = DateTimeOffset.FromUnixTimeSeconds((long)value.ReadNumber("updated_at"))
+                LastActivity = DateTimeOffset.FromUnixTimeSeconds((long)value.ReadNumber("updated_at")),
+                RequiresApproval = value.ReadString("requires_approval") == "true"
             };
             if (lastMessage != null)
             {
@@ -208,9 +216,22 @@ namespace Group10
                     case "location": return "[Location]";
                     case "file": return "[File]";
                     case "emoji": return "[Emoji]";
+                    case "group_invite": return "[Group invitation]";
                 }
             }
             return attachments.Count > 0 ? "[Attachment]" : string.Empty;
+        }
+
+        public static JoinRequest ReadJoinRequest(JsonObject value)
+        {
+            return new JoinRequest
+            {
+                MembershipId = value.ReadString("id", string.Empty),
+                UserId = value.ReadString("user_id", string.Empty),
+                Name = value.ReadString("nickname", "GroupMe user"),
+                ImageUrl = value.ReadString("image_url"),
+                Answer = value.ReadObject("reason").ReadObject("answer").ReadString("response")
+            };
         }
     }
 }

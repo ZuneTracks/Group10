@@ -301,6 +301,7 @@ namespace Group10
             else if (DirectMessagePane.Visibility == Visibility.Visible) DirectMessagePane.Visibility = Visibility.Collapsed;
             else if (CreateGroupPane.Visibility == Visibility.Visible) CreateGroupPane.Visibility = Visibility.Collapsed;
             else if (AddPeoplePane.Visibility == Visibility.Visible) AddPeoplePane.Visibility = Visibility.Collapsed;
+            else if (JoinRequestsPane.Visibility == Visibility.Visible) JoinRequestsPane.Visibility = Visibility.Collapsed;
             else if (isNarrow && showingConversation) ShowChatList();
             else return;
             e.Handled = true;
@@ -316,6 +317,9 @@ namespace Group10
             ConversationAvatar.ImageSource = group.Avatar;
             AddGroupMemberButton.Visibility = group.IsDirect ? Visibility.Collapsed : Visibility.Visible;
             EmptyConversationText.Visibility = Visibility.Collapsed;
+            JoinRequestsBanner.Visibility = Visibility.Collapsed;
+            joinRequests.Clear();
+            UpdateMessageRequestPanel(group);
             ShowConversation();
             HideTyping();
             seenMessage = null;
@@ -340,6 +344,7 @@ namespace Group10
                 Diagnostics.Info("Loaded " + loadedMessages.Count + " messages");
                 SetStatus(loadedMessages.Count == 0 ? "No messages yet." : string.Empty);
                 if (messages.Count > 0) MessagesList.ScrollIntoView(messages[messages.Count - 1]);
+                if (!group.IsDirect) _ = LoadGroupDetailsAsync(group);
             }
             catch (Exception exception)
             {
@@ -1019,10 +1024,27 @@ namespace Group10
 
         private List<KnownUser> directPeople = new List<KnownUser>();
 
-        private void NewDirectMessageButton_Click(object sender, RoutedEventArgs e)
+        private async void NewDirectMessageButton_Click(object sender, RoutedEventArgs e)
+        {
+            DirectSearchBox.Text = string.Empty;
+            directPeople = CollectDirectPeople();
+            ShowDirectPeople();
+            DirectMessagePane.Visibility = Visibility.Visible;
+
+            // Groups are listed without their members, so fetch them the first time someone starts a direct message.
+            var missing = groups.Where(item => !item.IsDirect && !item.MembersLoaded).ToList();
+            if (missing.Count == 0) return;
+            DirectMessageStatusText.Text = "Loading people from your groups...";
+            await Task.WhenAll(missing.Select(LoadMembersAsync));
+            if (DirectMessagePane.Visibility != Visibility.Visible) return;
+            directPeople = CollectDirectPeople();
+            ShowDirectPeople();
+        }
+
+        private List<KnownUser> CollectDirectPeople()
         {
             // GroupMe's API has no people search, so offer everyone from the user's groups.
-            directPeople = groups.Where(item => !item.IsDirect)
+            return groups.Where(item => !item.IsDirect)
                 .SelectMany(group => group.Members.Select(member => new { group, member }))
                 .Where(pair => !string.IsNullOrEmpty(pair.member.UserId) && pair.member.UserId != currentUserId)
                 .GroupBy(pair => pair.member.UserId)
@@ -1035,9 +1057,22 @@ namespace Group10
                 })
                 .OrderBy(person => person.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
-            DirectSearchBox.Text = string.Empty;
-            ShowDirectPeople();
-            DirectMessagePane.Visibility = Visibility.Visible;
+        }
+
+        private async Task LoadMembersAsync(ChatGroup group)
+        {
+            try
+            {
+                var details = await api.GetGroupAsync(group.Id);
+                if (details == null) return;
+                group.Members = details.Members;
+                if (!string.IsNullOrEmpty(details.CreatorUserId)) group.CreatorUserId = details.CreatorUserId;
+                group.MembersLoaded = true;
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Error("Members of group " + group.Id + " could not be loaded.", exception);
+            }
         }
 
         private void DirectSearchBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -1094,6 +1129,205 @@ namespace Group10
                 AppSession.Remember(userId, name, imageUrl);
             }
             GroupsList.SelectedItem = conversation;
+        }
+
+        private readonly ObservableCollection<JoinRequest> joinRequests = new ObservableCollection<JoinRequest>();
+
+        private void UpdateMessageRequestPanel(ChatGroup group)
+        {
+            var isRequest = group != null && group.IsDirect && group.RequiresApproval;
+            MessageRequestPanel.Visibility = isRequest ? Visibility.Visible : Visibility.Collapsed;
+            ComposerGrid.Visibility = isRequest ? Visibility.Collapsed : Visibility.Visible;
+            if (isRequest) MessageRequestTitle.Text = group.Name + " wants to send you a message";
+            AcceptRequestButton.IsEnabled = DeleteRequestButton.IsEnabled = BlockRequestButton.IsEnabled = true;
+        }
+
+        private async void AcceptRequestButton_Click(object sender, RoutedEventArgs e)
+        {
+            var group = GroupsList.SelectedItem as ChatGroup;
+            if (group == null || !group.IsDirect || api == null) return;
+            AcceptRequestButton.IsEnabled = DeleteRequestButton.IsEnabled = BlockRequestButton.IsEnabled = false;
+            try
+            {
+                await api.ApproveChatAsync(group.DirectUserId);
+                Diagnostics.Info("Accepted message request from " + group.DirectUserId);
+                group.RequiresApproval = false;
+                SetStatus(string.Empty);
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Error("Message request could not be accepted.", exception);
+                SetStatus("The request could not be accepted. " + (exception is GroupMeApiException ? exception.Message : string.Empty));
+            }
+            if (GroupsList.SelectedItem == group) UpdateMessageRequestPanel(group);
+        }
+
+        private async void DeleteRequestButton_Click(object sender, RoutedEventArgs e)
+        {
+            await RemoveMessageRequestAsync(false);
+        }
+
+        private async void BlockRequestButton_Click(object sender, RoutedEventArgs e)
+        {
+            var group = GroupsList.SelectedItem as ChatGroup;
+            if (group == null) return;
+            var confirm = new Windows.UI.Popups.MessageDialog(group.Name + " won't be able to message you or add you to groups.", "Block " + group.Name + "?");
+            confirm.Commands.Add(new Windows.UI.Popups.UICommand("block") { Id = true });
+            confirm.Commands.Add(new Windows.UI.Popups.UICommand("cancel") { Id = false });
+            confirm.DefaultCommandIndex = 1;
+            confirm.CancelCommandIndex = 1;
+            var choice = await confirm.ShowAsync();
+            if (choice != null && (bool)choice.Id) await RemoveMessageRequestAsync(true);
+        }
+
+        private async Task RemoveMessageRequestAsync(bool block)
+        {
+            var group = GroupsList.SelectedItem as ChatGroup;
+            if (group == null || !group.IsDirect || api == null) return;
+            AcceptRequestButton.IsEnabled = DeleteRequestButton.IsEnabled = BlockRequestButton.IsEnabled = false;
+            try
+            {
+                if (block) await api.BlockUserAsync(group.DirectUserId);
+                await api.DeleteChatAsync(group.DirectUserId);
+                Diagnostics.Info((block ? "Blocked and deleted" : "Deleted") + " message request from " + group.DirectUserId);
+                conversationRefreshTimer.Stop();
+                GroupsList.SelectedItem = null;
+                groups.Remove(group);
+                messages.Clear();
+                MessageRequestPanel.Visibility = Visibility.Collapsed;
+                ComposerGrid.Visibility = Visibility.Visible;
+                ConversationTitle.Text = "Select a chat";
+                ConversationInitials.Text = string.Empty;
+                ConversationAvatar.ImageSource = null;
+                EmptyConversationText.Visibility = Visibility.Visible;
+                SetStatus(string.Empty);
+                ShowChatList();
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Error("Message request could not be " + (block ? "blocked." : "deleted."), exception);
+                SetStatus("The request could not be " + (block ? "blocked. " : "deleted. ") + (exception is GroupMeApiException ? exception.Message : string.Empty));
+                AcceptRequestButton.IsEnabled = DeleteRequestButton.IsEnabled = BlockRequestButton.IsEnabled = true;
+            }
+        }
+
+        private async void JoinInviteButton_Click(object sender, RoutedEventArgs e)
+        {
+            await RespondToInviteAsync(sender, true);
+        }
+
+        private async void DeclineInviteButton_Click(object sender, RoutedEventArgs e)
+        {
+            await RespondToInviteAsync(sender, false);
+        }
+
+        private async Task RespondToInviteAsync(object sender, bool join)
+        {
+            var button = sender as Button;
+            var invite = button?.Tag as ChatMessage;
+            var conversation = GroupsList.SelectedItem as ChatGroup;
+            if (invite == null || conversation == null || api == null) return;
+            button.IsEnabled = false;
+            try
+            {
+                var conversationId = conversation.IsDirect ? JsonReader.DirectConversationId(currentUserId, conversation.DirectUserId) : conversation.Id;
+                await api.RespondToGroupInviteAsync(invite, conversationId, join);
+                Diagnostics.Info((join ? "Joined" : "Declined") + " group invite " + invite.InviteId + " for group " + invite.InviteGroupId);
+                invite.InviteState = join ? "joined" : "declined";
+                SetStatus(join ? "You joined " + invite.InviteGroupName + "." : string.Empty);
+                if (join && !string.IsNullOrEmpty(invite.InviteGroupId) && !groups.Any(item => item.Id == invite.InviteGroupId))
+                {
+                    var joined = await api.GetGroupAsync(invite.InviteGroupId);
+                    if (joined != null && !string.IsNullOrEmpty(joined.Id))
+                    {
+                        joined.MembersLoaded = true;
+                        groups.Insert(0, joined);
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Error("Group invite could not be " + (join ? "accepted." : "declined."), exception);
+                SetStatus("The invitation could not be " + (join ? "accepted. " : "declined. ") + (exception is GroupMeApiException ? exception.Message : string.Empty));
+                button.IsEnabled = true;
+            }
+        }
+
+        private async Task LoadGroupDetailsAsync(ChatGroup group)
+        {
+            if (!group.MembersLoaded) await LoadMembersAsync(group);
+            if (!group.IsManagedBy(currentUserId) || GroupsList.SelectedItem != group) return;
+            try
+            {
+                var pending = await api.GetJoinRequestsAsync(group.Id);
+                if (GroupsList.SelectedItem != group) return;
+                joinRequests.Clear();
+                foreach (var request in pending) joinRequests.Add(request);
+                if (pending.Count > 0) Diagnostics.Info(pending.Count + " join requests for group " + group.Id);
+                UpdateJoinRequestsBanner();
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Error("Join requests for group " + group.Id + " could not be loaded.", exception);
+            }
+        }
+
+        private void UpdateJoinRequestsBanner()
+        {
+            JoinRequestsBanner.Visibility = joinRequests.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            JoinRequestsBannerText.Text = joinRequests.Count == 1
+                ? joinRequests[0].Name + " wants to join this group."
+                : joinRequests.Count + " people want to join this group.";
+            if (joinRequests.Count == 0 && JoinRequestsPane.Visibility == Visibility.Visible) JoinRequestsStatusText.Text = "No more requests.";
+        }
+
+        private void ReviewJoinRequestsButton_Click(object sender, RoutedEventArgs e)
+        {
+            var group = GroupsList.SelectedItem as ChatGroup;
+            if (group == null) return;
+            JoinRequestsTitle.Text = "Join requests for " + group.Name;
+            JoinRequestsList.ItemsSource = joinRequests;
+            JoinRequestsStatusText.Text = string.Empty;
+            JoinRequestsPane.Visibility = Visibility.Visible;
+        }
+
+        private void CloseJoinRequestsButton_Click(object sender, RoutedEventArgs e)
+        {
+            JoinRequestsPane.Visibility = Visibility.Collapsed;
+        }
+
+        private async void ApproveJoinRequestButton_Click(object sender, RoutedEventArgs e)
+        {
+            await RespondToJoinRequestAsync(sender, true);
+        }
+
+        private async void DenyJoinRequestButton_Click(object sender, RoutedEventArgs e)
+        {
+            await RespondToJoinRequestAsync(sender, false);
+        }
+
+        private async Task RespondToJoinRequestAsync(object sender, bool approve)
+        {
+            var button = sender as Button;
+            var request = button?.Tag as JoinRequest;
+            var group = GroupsList.SelectedItem as ChatGroup;
+            if (request == null || group == null || api == null) return;
+            button.IsEnabled = false;
+            try
+            {
+                await api.RespondToJoinRequestAsync(group.Id, request.MembershipId, approve);
+                Diagnostics.Info((approve ? "Approved" : "Denied") + " join request " + request.MembershipId + " for group " + group.Id);
+                joinRequests.Remove(request);
+                if (approve) group.MembersLoaded = false;
+                UpdateJoinRequestsBanner();
+                if (joinRequests.Count > 0) SetStatus((approve ? "Approved " : "Denied ") + request.Name + ".");
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Error("Join request could not be " + (approve ? "approved." : "denied."), exception);
+                SetStatus("The request could not be " + (approve ? "approved. " : "denied. ") + (exception is GroupMeApiException ? exception.Message : string.Empty));
+                button.IsEnabled = true;
+            }
         }
 
         private void NewGroupButton_Click(object sender, RoutedEventArgs e)
@@ -1245,6 +1479,10 @@ namespace Group10
             else if (DirectMessagePane.Visibility == Visibility.Visible)
             {
                 DirectMessageStatusText.Text = message;
+            }
+            else if (JoinRequestsPane.Visibility == Visibility.Visible)
+            {
+                JoinRequestsStatusText.Text = message;
             }
             else if (AuthenticationPane.Visibility == Visibility.Visible)
             {

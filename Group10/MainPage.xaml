@@ -68,6 +68,7 @@
                                 </Grid>
                                 <StackPanel Grid.Column="1" Margin="10,1,8,0">
                                     <TextBlock Text="{Binding Name}" Foreground="{ThemeResource Group10PrimaryTextBrush}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="Message request" Visibility="{Binding RequestVisibility}" Foreground="{ThemeResource Group10AccentTextBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,1,0,0" />
                                     <TextBlock Text="{Binding Subtitle}" Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="13" TextTrimming="CharacterEllipsis" MaxLines="1" Margin="0,2,0,0" />
                                 </StackPanel>
                                 <TextBlock Grid.Column="2" Text="{Binding LastActivityText}" Foreground="{ThemeResource Group10TertiaryTextBrush}" FontSize="11" Margin="0,3,0,0" />
@@ -80,6 +81,7 @@
             <Grid x:Name="ConversationPanel" Grid.Column="1">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="56" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
@@ -112,7 +114,30 @@
                         <TextBlock Text="&#xE8FA;" FontFamily="Segoe MDL2 Assets" FontSize="18" />
                     </Button>
                 </Grid>
-                <ListView x:Name="MessagesList" Grid.Row="1" Padding="12,10" BorderThickness="0" Background="Transparent" SelectionMode="None" IsItemClickEnabled="False">
+                <StackPanel Grid.Row="1">
+                    <Border x:Name="MessageRequestPanel" Visibility="Collapsed" Background="{ThemeResource Group10SurfaceBrush}" BorderBrush="{ThemeResource Group10DividerBrush}" BorderThickness="0,0,0,1" Padding="14,10">
+                        <StackPanel>
+                            <TextBlock x:Name="MessageRequestTitle" Foreground="{ThemeResource Group10PrimaryTextBrush}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="They aren't in your contacts. Accept to reply, or delete the request. Never share PINs or send money to strangers." Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,8" />
+                            <StackPanel Orientation="Horizontal">
+                                <Button x:Name="AcceptRequestButton" Content="ACCEPT" Background="{StaticResource Group10BlueBrush}" Foreground="{StaticResource Group10OnAccentBrush}" Click="AcceptRequestButton_Click" />
+                                <Button x:Name="DeleteRequestButton" Content="DELETE" Margin="8,0,0,0" Click="DeleteRequestButton_Click" />
+                                <Button x:Name="BlockRequestButton" Content="BLOCK" Margin="8,0,0,0" Click="BlockRequestButton_Click" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="JoinRequestsBanner" Visibility="Collapsed" Background="{ThemeResource Group10SurfaceBrush}" BorderBrush="{ThemeResource Group10DividerBrush}" BorderThickness="0,0,0,1" Padding="14,6">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="JoinRequestsBannerText" Foreground="{ThemeResource Group10PrimaryTextBrush}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <Button Grid.Column="1" Content="REVIEW" Margin="8,0,0,0" Click="ReviewJoinRequestsButton_Click" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+                <ListView x:Name="MessagesList" Grid.Row="2" Padding="12,10" BorderThickness="0" Background="Transparent" SelectionMode="None" IsItemClickEnabled="False">
                     <ListView.ItemContainerStyle>
                         <Style TargetType="ListViewItem">
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -151,6 +176,17 @@
                                             </Grid>
                                             <TextBlock Text="{Binding Text}" Visibility="{Binding TextVisibility}" Foreground="{ThemeResource Group10PrimaryTextBrush}" TextWrapping="WrapWholeWords" IsTextSelectionEnabled="True" />
                                             <HyperlinkButton Content="{Binding LocationText}" Foreground="{ThemeResource Group10AccentTextBrush}" Visibility="{Binding LocationVisibility}" Tag="{Binding}" Padding="0" Click="MessageLocation_Click" />
+                                            <StackPanel Visibility="{Binding InviteVisibility}" MinWidth="200" Margin="0,2,0,2">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <FontIcon Glyph="&#xE902;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{ThemeResource Group10AccentTextBrush}" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding InviteGroupName}" Foreground="{ThemeResource Group10PrimaryTextBrush}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding InviteStatusText}" Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                                <StackPanel Orientation="Horizontal" Visibility="{Binding InviteActionsVisibility}" Margin="0,8,0,0">
+                                                    <Button Content="JOIN" Tag="{Binding}" Background="{StaticResource Group10BlueBrush}" Foreground="{StaticResource Group10OnAccentBrush}" Click="JoinInviteButton_Click" />
+                                                    <Button Content="DECLINE" Tag="{Binding}" Margin="8,0,0,0" Click="DeclineInviteButton_Click" />
+                                                </StackPanel>
+                                            </StackPanel>
                                         </StackPanel>
                                     </Grid>
                                     <StackPanel Orientation="Horizontal">
@@ -162,8 +198,8 @@
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
-                <TextBlock x:Name="EmptyConversationText" Grid.Row="1" Text="Select a chat to start messaging." Foreground="{ThemeResource Group10SecondaryTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                <StackPanel Grid.Row="2" Background="{ThemeResource Group10SurfaceBrush}" BorderBrush="{ThemeResource Group10DividerBrush}" BorderThickness="0,1,0,0" Padding="12,6,12,8">
+                <TextBlock x:Name="EmptyConversationText" Grid.Row="2" Text="Select a chat to start messaging." Foreground="{ThemeResource Group10SecondaryTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <StackPanel Grid.Row="3" Background="{ThemeResource Group10SurfaceBrush}" BorderBrush="{ThemeResource Group10DividerBrush}" BorderThickness="0,1,0,0" Padding="12,6,12,8">
                     <TextBlock x:Name="TypingText" Visibility="Collapsed" Foreground="{ThemeResource Group10AccentTextBrush}" FontSize="11" FontStyle="Italic" TextTrimming="CharacterEllipsis" Margin="2,0,2,4" />
                     <TextBlock x:Name="ConversationStatusText" Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="11" TextTrimming="CharacterEllipsis" Margin="2,0,2,4" />
                     <Grid x:Name="PendingAttachmentPanel" Visibility="Collapsed" Margin="0,0,0,6">
@@ -179,7 +215,7 @@
                             <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="14" />
                         </Button>
                     </Grid>
-                    <Grid>
+                    <Grid x:Name="ComposerGrid">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
@@ -354,6 +390,58 @@
                 </StackPanel>
             </Border>
             </ScrollViewer>
+        </Grid>
+
+        <Grid x:Name="JoinRequestsPane" Visibility="Collapsed" Background="{ThemeResource Group10OverlayBrush}" Padding="16,24" Tapped="OverlayBackdrop_Tapped">
+            <Border Background="{ThemeResource Group10SurfaceBrush}" CornerRadius="8" Padding="20,12,12,20" MaxWidth="360" HorizontalAlignment="Center" VerticalAlignment="Center" Tapped="OverlayCard_Tapped">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="JoinRequestsTitle" Text="Join requests" Foreground="{ThemeResource Group10PrimaryTextBrush}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <Button Grid.Column="1" Style="{StaticResource CommandGlyphButtonStyle}" Foreground="{ThemeResource Group10SecondaryTextBrush}" ToolTipService.ToolTip="Close" Click="CloseJoinRequestsButton_Click">
+                            <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="16" />
+                        </Button>
+                    </Grid>
+                    <ListView x:Name="JoinRequestsList" SelectionMode="None" IsItemClickEnabled="False" MaxHeight="360" Margin="0,8,0,0">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid Width="36" Height="36" Margin="0,0,12,0" VerticalAlignment="Top">
+                                        <Ellipse Fill="{StaticResource Group10BlueBrush}" />
+                                        <TextBlock Text="{Binding Initials}" Foreground="{StaticResource Group10OnAccentBrush}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <Ellipse>
+                                            <Ellipse.Fill>
+                                                <ImageBrush ImageSource="{Binding Avatar}" Stretch="UniformToFill" />
+                                            </Ellipse.Fill>
+                                        </Ellipse>
+                                    </Grid>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{Binding Name}" Foreground="{ThemeResource Group10PrimaryTextBrush}" FontSize="15" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}" Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,6" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="APPROVE" Tag="{Binding}" Background="{StaticResource Group10BlueBrush}" Foreground="{StaticResource Group10OnAccentBrush}" Click="ApproveJoinRequestButton_Click" />
+                                            <Button Content="DENY" Tag="{Binding}" Margin="8,0,0,0" Click="DenyJoinRequestButton_Click" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <TextBlock x:Name="JoinRequestsStatusText" Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
         </Grid>
 
         <Grid x:Name="DiagnosticsPane" Visibility="Collapsed" Background="{ThemeResource Group10OverlayBrush}" Padding="16">
