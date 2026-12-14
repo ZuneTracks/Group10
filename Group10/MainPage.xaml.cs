@@ -993,12 +993,13 @@ namespace Group10
             });
         }
 
-        // Unlike LoadConversationsAsync, keeps the list (and the open chat) in place and only adds or updates entries.
+        // Unlike LoadConversationsAsync, keeps the open chat in place: adds and updates entries, and drops groups the user is no longer in.
         private async Task MergeConversationsAsync()
         {
             var groupsTask = api.GetGroupsAsync();
             var chatsTask = api.GetChatsAsync();
-            var loaded = (await groupsTask).Concat(await chatsTask).OrderBy(item => item.LastActivity).ToList();
+            var loadedGroups = await groupsTask;
+            var loaded = loadedGroups.Concat(await chatsTask).OrderBy(item => item.LastActivity).ToList();
             var added = 0;
             foreach (var conversation in loaded)
             {
@@ -1019,7 +1020,15 @@ namespace Group10
                 var index = groups.IndexOf(existing);
                 if (index > 0 && existing != GroupsList.SelectedItem) groups.Move(index, 0);
             }
-            Diagnostics.Info("Chats refreshed after a live update; " + added + " new");
+            // The group list is fetched in full, so a missing group was deleted or the user was removed from it.
+            var gone = groups.Where(item => !item.IsDirect && !loadedGroups.Any(group => group.Id == item.Id)).ToList();
+            foreach (var group in gone)
+            {
+                var wasOpen = GroupsList.SelectedItem == group;
+                RemoveConversation(group);
+                if (wasOpen) SetStatus(group.Name + " is no longer available. It was deleted or you were removed.");
+            }
+            Diagnostics.Info("Chats refreshed after a live update; " + added + " new, " + gone.Count + " removed");
         }
 
         private async void App_Resuming(object sender, object e)
@@ -1265,8 +1274,14 @@ namespace Group10
 
         private void RemoveConversation(ChatGroup conversation)
         {
+            LiveTile.ClearUnread(conversation.Id);
+            if (GroupsList.SelectedItem != conversation)
+            {
+                groups.Remove(conversation);
+                return;
+            }
             conversationRefreshTimer.Stop();
-            if (GroupsList.SelectedItem == conversation) GroupsList.SelectedItem = null;
+            GroupsList.SelectedItem = null;
             groups.Remove(conversation);
             messages.Clear();
             joinRequests.Clear();
