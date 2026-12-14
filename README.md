@@ -11,7 +11,7 @@ Group10 is a native UWP app targeting Windows 10 Mobile build 15063 (Creators Up
 **Chats**
 - Groups and direct messages together in one chat list, sorted by latest activity
 - Read and send messages, and scroll back through older messages
-- Share photos from the phone through GroupMe's image service, videos through GroupMe's video service, and other files (up to 50 MB) through GroupMe's file service; tap a shared file to download and open it
+- Share photos from the phone through GroupMe's image service, videos through GroupMe's video service, and other files (up to 50 MB) through GroupMe's file service; tap a shared file to download and open it. On desktop, files can also be dragged onto an open chat to attach them
 - Like and unlike messages, with like counts
 - View shared photos (pinch or double-tap to zoom) and play videos in a built-in viewer; open shared locations in Maps
 - Sent messages appear immediately, and the open chat refreshes automatically

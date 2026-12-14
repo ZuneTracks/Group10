@@ -432,21 +432,36 @@ namespace Group10
             }
         }
 
+        private static readonly string[] PhotoExtensions = { ".jpg", ".jpeg", ".png", ".gif", ".bmp" };
+        private static readonly string[] VideoExtensions = { ".mp4", ".mov", ".m4v", ".3gp", ".wmv", ".avi" };
+
         private async void AttachPhotoItem_Click(object sender, RoutedEventArgs e)
         {
-            var file = await PickFileAsync(Windows.Storage.Pickers.PickerLocationId.PicturesLibrary, ".jpg", ".jpeg", ".png", ".gif", ".bmp");
-            if (file == null) return;
+            var file = await PickFileAsync(Windows.Storage.Pickers.PickerLocationId.PicturesLibrary, PhotoExtensions);
+            if (file != null) await AttachPhotoAsync(file);
+        }
 
+        private async void AttachVideoItem_Click(object sender, RoutedEventArgs e)
+        {
+            var file = await PickFileAsync(Windows.Storage.Pickers.PickerLocationId.VideosLibrary, VideoExtensions);
+            if (file != null) await AttachVideoAsync(file);
+        }
+
+        private async void AttachFileItem_Click(object sender, RoutedEventArgs e)
+        {
+            var file = await PickFileAsync(Windows.Storage.Pickers.PickerLocationId.DocumentsLibrary, "*");
+            if (file != null) await AttachFileAsync(file);
+        }
+
+        private async Task AttachPhotoAsync(StorageFile file)
+        {
             var preview = new Windows.UI.Xaml.Media.Imaging.BitmapImage { DecodePixelWidth = 112 };
             using (var stream = await file.OpenReadAsync()) await preview.SetSourceAsync(stream);
             ShowPendingAttachment(file, false, preview);
         }
 
-        private async void AttachVideoItem_Click(object sender, RoutedEventArgs e)
+        private async Task AttachVideoAsync(StorageFile file)
         {
-            var file = await PickFileAsync(Windows.Storage.Pickers.PickerLocationId.VideosLibrary, ".mp4", ".mov", ".m4v", ".3gp", ".wmv", ".avi");
-            if (file == null) return;
-
             Windows.UI.Xaml.Media.Imaging.BitmapImage preview = null;
             try
             {
@@ -466,10 +481,8 @@ namespace Group10
             ShowPendingAttachment(file, true, preview);
         }
 
-        private async void AttachFileItem_Click(object sender, RoutedEventArgs e)
+        private async Task AttachFileAsync(StorageFile file)
         {
-            var file = await PickFileAsync(Windows.Storage.Pickers.PickerLocationId.DocumentsLibrary, "*");
-            if (file == null) return;
             var properties = await file.GetBasicPropertiesAsync();
             if (properties.Size > (ulong)GroupMeApiClient.MaxFileBytes)
             {
@@ -482,6 +495,49 @@ namespace Group10
             PendingAttachmentText.Text = file.Name + " \u00B7 " + SharedFileInfo.FormatSize((long)properties.Size);
         }
 
+        private bool CanAcceptDrop
+        {
+            get { return GroupsList.SelectedItem is ChatGroup && api != null && AttachButton.IsEnabled && ComposerGrid.Visibility == Visibility.Visible; }
+        }
+
+        private void ConversationPanel_DragOver(object sender, DragEventArgs e)
+        {
+            if (!CanAcceptDrop || !e.DataView.Contains(StandardDataFormats.StorageItems)) return;
+            e.AcceptedOperation = DataPackageOperation.Copy;
+            e.DragUIOverride.Caption = "Attach to message";
+        }
+
+        // Dropped photos and videos go through GroupMe's photo and video services, like the matching attach options; anything else is sent as a file.
+        private async void ConversationPanel_Drop(object sender, DragEventArgs e)
+        {
+            if (!CanAcceptDrop || !e.DataView.Contains(StandardDataFormats.StorageItems)) return;
+            var deferral = e.GetDeferral();
+            try
+            {
+                var items = await e.DataView.GetStorageItemsAsync();
+                var file = items.OfType<StorageFile>().FirstOrDefault();
+                if (file == null)
+                {
+                    SetStatus("Folders can't be attached. Drop a single file.");
+                    return;
+                }
+                var extension = (file.FileType ?? string.Empty).ToLowerInvariant();
+                if (PhotoExtensions.Contains(extension)) await AttachPhotoAsync(file);
+                else if (VideoExtensions.Contains(extension)) await AttachVideoAsync(file);
+                else await AttachFileAsync(file);
+                if (items.Count > 1) SetStatus("Only the first file was attached.");
+                MessageBox.Focus(FocusState.Programmatic);
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Error("Dropped file could not be attached.", exception);
+                SetStatus("The dropped file could not be attached.");
+            }
+            finally
+            {
+                deferral.Complete();
+            }
+        }
         private static async Task<StorageFile> PickFileAsync(Windows.Storage.Pickers.PickerLocationId location, params string[] extensions)
         {
             var picker = new Windows.Storage.Pickers.FileOpenPicker
