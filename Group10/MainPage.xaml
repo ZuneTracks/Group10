@@ -187,12 +187,16 @@
                                                 </Border>
                                             </Grid>
                                             <Button Visibility="{Binding FileVisibility}" Tag="{Binding}" Click="MessageFile_Click" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,4" HorizontalAlignment="Left" HorizontalContentAlignment="Left" MaxWidth="260" ToolTipService.ToolTip="Open file">
-                                                <StackPanel Orientation="Horizontal">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
                                                     <FontIcon Glyph="&#xE8A5;" FontFamily="Segoe MDL2 Assets" FontSize="22" Foreground="{ThemeResource Group10AccentTextBrush}" VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding FileText}" Foreground="{ThemeResource Group10AccentTextBrush}" TextWrapping="Wrap" Margin="8,0,0,0" VerticalAlignment="Center" />
-                                                </StackPanel>
+                                                    <TextBlock Grid.Column="1" Text="{Binding FileText}" Foreground="{ThemeResource Group10AccentTextBrush}" TextWrapping="Wrap" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                                </Grid>
                                             </Button>
-                                            <TextBlock local:LinkText.Text="{Binding Text}" Tag="{ThemeResource Group10AccentTextBrush}" Visibility="{Binding TextVisibility}" Foreground="{ThemeResource Group10PrimaryTextBrush}" TextWrapping="WrapWholeWords" IsTextSelectionEnabled="True" />
+                                            <TextBlock local:LinkText.Text="{Binding Text}" Tag="{ThemeResource Group10AccentTextBrush}" Visibility="{Binding TextVisibility}" Foreground="{ThemeResource Group10PrimaryTextBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                                             <HyperlinkButton Content="{Binding LocationText}" Foreground="{ThemeResource Group10AccentTextBrush}" Visibility="{Binding LocationVisibility}" Tag="{Binding}" Padding="0" Click="MessageLocation_Click" />
                                             <StackPanel Visibility="{Binding InviteVisibility}" MinWidth="200" Margin="0,2,0,2">
                                                 <StackPanel Orientation="Horizontal">
