@@ -258,6 +258,201 @@ namespace Group10
             await StartSessionAsync(token);
         }
 
+        private string microsoftToken;
+        private string signInVerificationCode;
+
+        private async void MicrosoftSignInButton_Click(object sender, RoutedEventArgs e)
+        {
+            var state = Guid.NewGuid().ToString("N");
+            WebAuthenticationResult result;
+            Diagnostics.Info("Microsoft sign-in started");
+            try
+            {
+                result = await WebAuthenticationBroker.AuthenticateAsync(WebAuthenticationOptions.None, MicrosoftSignIn.BuildAuthorizeUri(state), new Uri(MicrosoftSignIn.RedirectUri));
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Error("Microsoft sign-in broker failed.", exception);
+                SetStatus("Microsoft could not complete sign-in (" + exception.Message + ").");
+                return;
+            }
+
+            Diagnostics.Info("Microsoft sign-in result " + result.ResponseStatus + "; http=" + result.ResponseErrorDetail + "; redirect=" + DescribeRedirect(result.ResponseData));
+            if (result.ResponseStatus == WebAuthenticationStatus.UserCancel)
+            {
+                SetStatus("Sign-in was cancelled.");
+                return;
+            }
+
+            if (result.ResponseStatus != WebAuthenticationStatus.Success)
+            {
+                SetStatus("Microsoft could not complete sign-in (HTTP " + result.ResponseErrorDetail + ").");
+                return;
+            }
+
+            var error = MicrosoftSignIn.GetCallbackParameter(result.ResponseData, "error_description") ?? MicrosoftSignIn.GetCallbackParameter(result.ResponseData, "error");
+            var token = MicrosoftSignIn.GetCallbackParameter(result.ResponseData, "access_token");
+            if (error != null || token == null || MicrosoftSignIn.GetCallbackParameter(result.ResponseData, "state") != state)
+            {
+                Diagnostics.Info("Microsoft sign-in returned no token: " + (error ?? "missing or mismatched"));
+                SetStatus(error ?? "Microsoft did not return a sign-in token. Try again.");
+                return;
+            }
+
+            microsoftToken = token;
+            SetSignInBusy(true);
+            SetStatus("Signing in to GroupMe…");
+            await RegisterMicrosoftAsync(null);
+        }
+
+        private async Task RegisterMicrosoftAsync(string verificationCode)
+        {
+            MicrosoftSignInResult result;
+            try
+            {
+                result = await MicrosoftSignIn.RegisterAsync(microsoftToken, verificationCode);
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Error("GroupMe Microsoft sign-in failed.", exception);
+                EndMicrosoftSignIn("GroupMe could not sign you in with Microsoft (" + exception.Message + ").");
+                return;
+            }
+
+            if (result.AccessToken != null)
+            {
+                Diagnostics.Info("Signed in with Microsoft");
+                EndMicrosoftSignIn(string.Empty);
+                tokenStore.SaveToken(result.AccessToken);
+                await StartSessionAsync(result.AccessToken);
+                return;
+            }
+
+            if (result.NeedsBirthday)
+            {
+                Diagnostics.Info("GroupMe Microsoft sign-in needs a birthday");
+                EndMicrosoftSignIn("GroupMe needs to confirm your date of birth. Sign in once at web.groupme.com, then try again here.");
+                return;
+            }
+
+            if (result.NeedsGroupMeAccount)
+            {
+                Diagnostics.Info("Microsoft account is not linked to GroupMe");
+                EndMicrosoftSignIn("This Microsoft account isn't linked to a GroupMe account. Link it in the GroupMe app or at web.groupme.com (Profile > Linked accounts), then try again.");
+                return;
+            }
+
+            if (result.VerificationCode == null || verificationCode != null)
+            {
+                Diagnostics.Info("GroupMe Microsoft sign-in returned no token");
+                EndMicrosoftSignIn("GroupMe did not finish signing you in. Try again.");
+                return;
+            }
+
+            signInVerificationCode = result.VerificationCode;
+            SignInCodeBox.Text = string.Empty;
+            SignInCodeStatus.Text = string.Empty;
+            SignInCodePrompt.Text = "GroupMe is sending a code to your phone.";
+            SignInCodePane.Visibility = Visibility.Visible;
+            SetStatus(string.Empty);
+            await SendSignInCodeAsync();
+            SignInCodeBox.Focus(FocusState.Programmatic);
+        }
+
+        private async Task SendSignInCodeAsync()
+        {
+            SignInCodeResend.IsEnabled = false;
+            try
+            {
+                var hint = await MicrosoftSignIn.SendPinAsync(signInVerificationCode);
+                Diagnostics.Info("GroupMe sign-in code sent");
+                SignInCodePrompt.Text = string.IsNullOrWhiteSpace(hint)
+                    ? "GroupMe sent a code to your phone. Enter it below."
+                    : "GroupMe sent a code to " + hint + ". Enter it below.";
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Error("GroupMe sign-in code could not be sent.", exception);
+                SignInCodeStatus.Text = "GroupMe couldn't send a code (" + exception.Message + ").";
+            }
+            finally
+            {
+                SignInCodeResend.IsEnabled = true;
+            }
+        }
+
+        private async void SignInCodeButton_Click(object sender, RoutedEventArgs e)
+        {
+            var pin = SignInCodeBox.Text.Trim();
+            if (pin.Length == 0 || signInVerificationCode == null)
+            {
+                SignInCodeStatus.Text = "Enter the code GroupMe sent you.";
+                return;
+            }
+
+            SignInCodeButton.IsEnabled = false;
+            SignInCodeStatus.Text = "Checking code…";
+            MicrosoftSignInResult result;
+            try
+            {
+                result = await MicrosoftSignIn.ConfirmPinAsync(signInVerificationCode, pin);
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Error("GroupMe sign-in code was rejected.", exception);
+                SignInCodeStatus.Text = "That code didn't work (" + exception.Message + ").";
+                SignInCodeButton.IsEnabled = true;
+                return;
+            }
+
+            SignInCodeButton.IsEnabled = true;
+            SignInCodePane.Visibility = Visibility.Collapsed;
+            if (result.AccessToken != null)
+            {
+                Diagnostics.Info("Signed in with Microsoft after code");
+                EndMicrosoftSignIn(string.Empty);
+                tokenStore.SaveToken(result.AccessToken);
+                await StartSessionAsync(result.AccessToken);
+                return;
+            }
+
+            SetStatus("Signing in to GroupMe…");
+            await RegisterMicrosoftAsync(result.VerificationCode);
+        }
+
+        private void SignInCodeBox_KeyDown(object sender, Windows.UI.Xaml.Input.KeyRoutedEventArgs e)
+        {
+            if (e.Key != Windows.System.VirtualKey.Enter) return;
+            e.Handled = true;
+            SignInCodeButton_Click(sender, e);
+        }
+
+        private async void SignInCodeResend_Click(object sender, RoutedEventArgs e)
+        {
+            SignInCodeStatus.Text = string.Empty;
+            await SendSignInCodeAsync();
+        }
+
+        private void SignInCodeCancel_Click(object sender, RoutedEventArgs e)
+        {
+            SignInCodePane.Visibility = Visibility.Collapsed;
+            EndMicrosoftSignIn("Sign-in was cancelled.");
+        }
+
+        private void EndMicrosoftSignIn(string status)
+        {
+            microsoftToken = null;
+            signInVerificationCode = null;
+            SetSignInBusy(false);
+            SetStatus(status);
+        }
+
+        private void SetSignInBusy(bool busy)
+        {
+            MicrosoftSignInButton.IsEnabled = !busy;
+            SignInButton.IsEnabled = !busy;
+        }
+
         private async Task StartSessionAsync(string token)
         {
             try
@@ -379,6 +574,7 @@ namespace Group10
         {
             if (e.Handled) return;
             if (MediaViewerPane.Visibility == Visibility.Visible) CloseMediaViewer();
+            else if (SignInCodePane.Visibility == Visibility.Visible) SignInCodeCancel_Click(null, null);
             else if (DiagnosticsPane.Visibility == Visibility.Visible) DiagnosticsPane.Visibility = Visibility.Collapsed;
             else if (DirectMessagePane.Visibility == Visibility.Visible) DirectMessagePane.Visibility = Visibility.Collapsed;
             else if (CreateGroupPane.Visibility == Visibility.Visible) CreateGroupPane.Visibility = Visibility.Collapsed;

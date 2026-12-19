@@ -57,6 +57,8 @@ The open chat's push channel (`/group/{id}` or `/direct_message/{a}_{b}`) is als
 
 Requests also use undocumented endpoints from GroupMe's own apps (described in the community [OpenGM docs](https://groupme-js.github.io/GroupMeCommunityDocs/)): `chats/{id}/approve` and `DELETE chats/{id}` for message requests, `group_invites/{id}/join` and `/decline` for group invitations, and `groups/{id}/pending_memberships` with `members/{id}/approval` for join requests. GroupMe could change these without notice.
 
+**Continue with Microsoft** sign-in is also undocumented. It mirrors web.groupme.com: Microsoft's sign-in page (`login.microsoftonline.com`, using GroupMe web's Microsoft app ID and `https://web.groupme.com/msa/redirect`) returns a Microsoft token, which is exchanged at `registrations/microsoft` for a GroupMe token. If GroupMe asks to confirm the device, it texts a code through `verifications/{code}/initiate` and `/confirm`. Group10 sends a random device ID that it stores locally. This is needed because GroupMe's OAuth page now uses a reCAPTCHA that the Windows 10 Mobile browser can't complete. The GroupMe account must be linked to a Microsoft account. GroupMe could change these without notice.
+
 ## Requirements
 
 - Visual Studio 2017 with the Universal Windows Platform workload
@@ -97,7 +99,7 @@ Group10 ships with a registered GroupMe Client ID. To use your own:
 1. Register an application at [GroupMe Developers](https://dev.groupme.com/applications/new) with `https://localhost/` as the callback URL.
 2. Put its Client ID in `GroupMeClientId` in `Group10\ClientConfiguration.cs`.
 
-Sign-in uses `WebAuthenticationBroker` with GroupMe's OAuth page, so Group10 never sees the user's password. GroupMe returns the access token directly to the app, so no client secret is needed.
+Sign-in uses `WebAuthenticationBroker` with either Microsoft's sign-in page (**Continue with Microsoft**, recommended on phones) or GroupMe's OAuth page (**Continue with GroupMe**), so Group10 never sees the user's password. GroupMe returns the access token directly to the app, so no client secret is needed.
 
 The "Register" link on GroupMe's OAuth page uses a legacy sign-up form that GroupMe's server answers with "internal error". New users should create an account at [web.groupme.com/signup](https://web.groupme.com/signup) instead; the sign-in screen links there.
 
