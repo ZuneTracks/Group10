@@ -350,6 +350,11 @@ namespace Group10
             }
 
             signInVerificationCode = result.VerificationCode;
+            await ShowSignInCodePaneAsync();
+        }
+
+        private async Task ShowSignInCodePaneAsync()
+        {
             SignInCodeBox.Text = string.Empty;
             SignInCodeStatus.Text = string.Empty;
             SignInCodePrompt.Text = "GroupMe is sending a code to your phone.";
@@ -409,7 +414,7 @@ namespace Group10
             SignInCodePane.Visibility = Visibility.Collapsed;
             if (result.AccessToken != null)
             {
-                Diagnostics.Info("Signed in with Microsoft after code");
+                Diagnostics.Info("Signed in after code");
                 EndMicrosoftSignIn(string.Empty);
                 tokenStore.SaveToken(result.AccessToken);
                 await StartSessionAsync(result.AccessToken);
@@ -417,7 +422,105 @@ namespace Group10
             }
 
             SetStatus("Signing in to GroupMe…");
-            await RegisterMicrosoftAsync(result.VerificationCode);
+            if (passwordSignInUser != null) await AttemptPasswordSignInAsync(result.VerificationCode);
+            else await RegisterMicrosoftAsync(result.VerificationCode);
+        }
+
+        private string passwordSignInUser;
+        private string passwordSignInPassword;
+
+        private void PasswordSignInButton_Click(object sender, RoutedEventArgs e)
+        {
+            PasswordSignInPassword.Password = string.Empty;
+            PasswordSignInStatus.Text = string.Empty;
+            PasswordSignInSubmit.IsEnabled = true;
+            PasswordSignInPane.Visibility = Visibility.Visible;
+            PasswordSignInUser.Focus(FocusState.Programmatic);
+        }
+
+        private void PasswordSignInField_KeyDown(object sender, Windows.UI.Xaml.Input.KeyRoutedEventArgs e)
+        {
+            if (e.Key != Windows.System.VirtualKey.Enter) return;
+            e.Handled = true;
+            if (sender == PasswordSignInUser) PasswordSignInPassword.Focus(FocusState.Programmatic);
+            else PasswordSignInSubmit_Click(sender, e);
+        }
+
+        private async void PasswordSignInSubmit_Click(object sender, RoutedEventArgs e)
+        {
+            var user = MicrosoftSignIn.NormalizeUsername(PasswordSignInUser.Text);
+            var password = PasswordSignInPassword.Password;
+            if (user.Length == 0 || password.Length == 0)
+            {
+                PasswordSignInStatus.Text = "Enter your phone number or email and your password.";
+                return;
+            }
+
+            if (!PasswordSignInSubmit.IsEnabled) return;
+            passwordSignInUser = user;
+            passwordSignInPassword = password;
+            PasswordSignInSubmit.IsEnabled = false;
+            SetSignInBusy(true);
+            PasswordSignInStatus.Text = "Signing in…";
+            Diagnostics.Info("Password sign-in started (" + (user.Contains("@") ? "email" : "phone") + ")");
+            await AttemptPasswordSignInAsync(null);
+        }
+
+        private async Task AttemptPasswordSignInAsync(string verificationCode)
+        {
+            MicrosoftSignInResult result;
+            try
+            {
+                result = await MicrosoftSignIn.SignInWithPasswordAsync(passwordSignInUser, passwordSignInPassword, verificationCode);
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Error("GroupMe password sign-in failed.", exception);
+                var rejected = (exception as GroupMeApiException)?.StatusCode == System.Net.HttpStatusCode.Unauthorized;
+                EndPasswordSignIn(rejected
+                    ? "GroupMe didn't accept that phone number, email or password."
+                    : "GroupMe could not sign you in (" + exception.Message + ").");
+                return;
+            }
+
+            if (result.AccessToken != null)
+            {
+                Diagnostics.Info("Signed in with password");
+                PasswordSignInPassword.Password = string.Empty;
+                PasswordSignInPane.Visibility = Visibility.Collapsed;
+                EndMicrosoftSignIn(string.Empty);
+                tokenStore.SaveToken(result.AccessToken);
+                await StartSessionAsync(result.AccessToken);
+                return;
+            }
+
+            if (result.VerificationCode == null || verificationCode != null)
+            {
+                Diagnostics.Info("GroupMe password sign-in returned no token");
+                EndPasswordSignIn("GroupMe did not finish signing you in. Try again.");
+                return;
+            }
+
+            Diagnostics.Info("GroupMe password sign-in needs a code");
+            PasswordSignInPassword.Password = string.Empty;
+            PasswordSignInPane.Visibility = Visibility.Collapsed;
+            signInVerificationCode = result.VerificationCode;
+            await ShowSignInCodePaneAsync();
+        }
+
+        private void EndPasswordSignIn(string status)
+        {
+            EndMicrosoftSignIn(string.Empty);
+            PasswordSignInSubmit.IsEnabled = true;
+            if (PasswordSignInPane.Visibility == Visibility.Visible) PasswordSignInStatus.Text = status;
+            else SetStatus(status);
+        }
+
+        private void PasswordSignInCancel_Click(object sender, RoutedEventArgs e)
+        {
+            PasswordSignInPane.Visibility = Visibility.Collapsed;
+            PasswordSignInPassword.Password = string.Empty;
+            EndMicrosoftSignIn(string.Empty);
         }
 
         private void SignInCodeBox_KeyDown(object sender, Windows.UI.Xaml.Input.KeyRoutedEventArgs e)
@@ -443,6 +546,8 @@ namespace Group10
         {
             microsoftToken = null;
             signInVerificationCode = null;
+            passwordSignInUser = null;
+            passwordSignInPassword = null;
             SetSignInBusy(false);
             SetStatus(status);
         }
@@ -450,6 +555,7 @@ namespace Group10
         private void SetSignInBusy(bool busy)
         {
             MicrosoftSignInButton.IsEnabled = !busy;
+            PasswordSignInButton.IsEnabled = !busy;
             SignInButton.IsEnabled = !busy;
         }
 
@@ -575,6 +681,7 @@ namespace Group10
             if (e.Handled) return;
             if (MediaViewerPane.Visibility == Visibility.Visible) CloseMediaViewer();
             else if (SignInCodePane.Visibility == Visibility.Visible) SignInCodeCancel_Click(null, null);
+            else if (PasswordSignInPane.Visibility == Visibility.Visible) PasswordSignInCancel_Click(null, null);
             else if (DiagnosticsPane.Visibility == Visibility.Visible) DiagnosticsPane.Visibility = Visibility.Collapsed;
             else if (DirectMessagePane.Visibility == Visibility.Visible) DirectMessagePane.Visibility = Visibility.Collapsed;
             else if (CreateGroupPane.Visibility == Visibility.Visible) CreateGroupPane.Visibility = Visibility.Collapsed;

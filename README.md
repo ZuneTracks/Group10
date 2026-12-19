@@ -59,6 +59,8 @@ Requests also use undocumented endpoints from GroupMe's own apps (described in t
 
 **Continue with Microsoft** sign-in is also undocumented. It mirrors web.groupme.com: Microsoft's sign-in page (`login.microsoftonline.com`, using GroupMe web's Microsoft app ID and `https://web.groupme.com/msa/redirect`) returns a Microsoft token, which is exchanged at `registrations/microsoft` for a GroupMe token. If GroupMe asks to confirm the device, it texts a code through `verifications/{code}/initiate` and `/confirm`. Group10 sends a random device ID that it stores locally. This is needed because GroupMe's OAuth page now uses a reCAPTCHA that the Windows 10 Mobile browser can't complete. The GroupMe account must be linked to a Microsoft account. GroupMe could change these without notice.
 
+**Sign in with phone or email** is also undocumented. It mirrors GroupMe's own apps: the phone number or email and password are posted once over HTTPS to `https://v2.groupme.com/access_tokens` (`grant_type=password`). When GroupMe asks to confirm the device, it texts a 6-digit code through the same `verifications` endpoints, and Group10 repeats the request with the confirmed verification code to receive the access token. The password is held in memory only during sign-in and is never stored or logged.
+
 ## Requirements
 
 - Visual Studio 2017 with the Universal Windows Platform workload
@@ -99,7 +101,7 @@ Group10 ships with a registered GroupMe Client ID. To use your own:
 1. Register an application at [GroupMe Developers](https://dev.groupme.com/applications/new) with `https://localhost/` as the callback URL.
 2. Put its Client ID in `GroupMeClientId` in `Group10\ClientConfiguration.cs`.
 
-Sign-in uses `WebAuthenticationBroker` with either Microsoft's sign-in page (**Continue with Microsoft**, recommended on phones) or GroupMe's OAuth page (**Continue with GroupMe**), so Group10 never sees the user's password. GroupMe returns the access token directly to the app, so no client secret is needed.
+Sign-in uses `WebAuthenticationBroker` with either Microsoft's sign-in page (**Continue with Microsoft**, recommended on phones) or GroupMe's OAuth page (**Continue with GroupMe**), so Group10 never sees the user's password. **Sign in with phone or email** instead sends the password typed in Group10 directly to GroupMe, then asks for the code GroupMe texts; it works for accounts without a linked Microsoft account. GroupMe returns the access token directly to the app, so no client secret is needed.
 
 The "Register" link on GroupMe's OAuth page uses a legacy sign-up form that GroupMe's server answers with "internal error". New users should create an account at [web.groupme.com/signup](https://web.groupme.com/signup) instead; the sign-in screen links there.
 

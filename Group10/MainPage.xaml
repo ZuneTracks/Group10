@@ -276,17 +276,42 @@
                 <Border Background="#1670A6" CornerRadius="6" Padding="16" Margin="0,28,0,18">
                     <StackPanel>
                         <TextBlock Text="Sign in securely" Foreground="{StaticResource Group10OnAccentBrush}" FontWeight="SemiBold" FontSize="16" />
-                        <TextBlock Text="Group10 opens Microsoft's or GroupMe's own sign-in page to verify your account. Your password is never entered into or stored by Group10." Foreground="#DDEFFC" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        <TextBlock Text="Group10 signs in through Microsoft, GroupMe's own page, or directly with GroupMe. A password you type here is sent only to GroupMe over a secure connection and is never stored." Foreground="#DDEFFC" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0" />
                     </StackPanel>
                 </Border>
                 <Button x:Name="MicrosoftSignInButton" Content="CONTINUE WITH MICROSOFT" Background="White" Foreground="{StaticResource Group10DarkBlueBrush}" FontWeight="SemiBold" Height="46" HorizontalAlignment="Stretch" Click="MicrosoftSignInButton_Click" />
+                <Button x:Name="PasswordSignInButton" Content="SIGN IN WITH PHONE OR EMAIL" Background="White" Foreground="{StaticResource Group10DarkBlueBrush}" FontWeight="SemiBold" Height="46" HorizontalAlignment="Stretch" Margin="0,10,0,0" Click="PasswordSignInButton_Click" />
                 <Button x:Name="SignInButton" Content="CONTINUE WITH GROUPME" Background="White" Foreground="{StaticResource Group10DarkBlueBrush}" FontWeight="SemiBold" Height="46" HorizontalAlignment="Stretch" Margin="0,10,0,0" Click="SignInButton_Click" />
-                <TextBlock Text="On phones, use Microsoft: GroupMe's page has a security check the phone's browser can't complete. Your GroupMe account must be linked to a Microsoft account." Foreground="#DDEFFC" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0" />
+                <TextBlock Text="On phones, use Microsoft or phone/email: GroupMe's sign-in page has a security check the phone's browser can't complete." Foreground="#DDEFFC" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0" />
                 <TextBlock Text="New to GroupMe? Create your account on GroupMe's website, then come back and sign in." Foreground="#DDEFFC" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" Margin="0,16,0,0" />
                 <HyperlinkButton Content="Create a GroupMe account" NavigateUri="https://web.groupme.com/signup" Foreground="{StaticResource Group10OnAccentBrush}" FontWeight="SemiBold" HorizontalAlignment="Center" />
                 <TextBlock x:Name="StatusText" Foreground="{StaticResource Group10OnAccentBrush}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Margin="12,14,12,0" />
                 <HyperlinkButton Content="Diagnostics" Foreground="#DDEFFC" FontSize="12" HorizontalAlignment="Center" Margin="0,10,0,0" Click="DiagnosticsButton_Click" />
             </StackPanel>
+        </Grid>
+
+        <Grid x:Name="PasswordSignInPane" Visibility="Collapsed" Background="{ThemeResource Group10OverlayBrush}" Padding="16,24">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" VerticalAlignment="Center">
+            <Border Background="{ThemeResource Group10SurfaceBrush}" CornerRadius="8" Padding="20,12,12,20" MaxWidth="360" HorizontalAlignment="Center">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Sign in to GroupMe" Foreground="{ThemeResource Group10PrimaryTextBrush}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Style="{StaticResource CommandGlyphButtonStyle}" Foreground="{ThemeResource Group10SecondaryTextBrush}" ToolTipService.ToolTip="Cancel" Click="PasswordSignInCancel_Click">
+                            <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="16" />
+                        </Button>
+                    </Grid>
+                    <TextBlock Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="13" TextWrapping="Wrap" Margin="0,8,12,0" Text="Use your GroupMe phone number (with country code if outside the US) or email. GroupMe may text you a code." />
+                    <TextBox x:Name="PasswordSignInUser" PlaceholderText="Phone number or email" InputScope="EmailSmtpAddress" Margin="0,10,8,0" KeyDown="PasswordSignInField_KeyDown" />
+                    <PasswordBox x:Name="PasswordSignInPassword" PlaceholderText="Password" Margin="0,10,8,0" KeyDown="PasswordSignInField_KeyDown" />
+                    <TextBlock x:Name="PasswordSignInStatus" Foreground="{ThemeResource Group10SecondaryTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,6,8,0" />
+                    <Button x:Name="PasswordSignInSubmit" Content="Sign in" HorizontalAlignment="Right" Margin="0,10,8,0" Click="PasswordSignInSubmit_Click" />
+                </StackPanel>
+            </Border>
+            </ScrollViewer>
         </Grid>
 
         <Grid x:Name="SignInCodePane" Visibility="Collapsed" Background="{ThemeResource Group10OverlayBrush}" Padding="16,24">

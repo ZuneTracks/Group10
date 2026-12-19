@@ -11,6 +11,7 @@ namespace Group10
     // GroupMe's OAuth page requires reCAPTCHA, which Windows 10 Mobile's browser can't complete.
     // This mirrors web.groupme.com's "Continue with Microsoft": Microsoft sign-in with GroupMe's web
     // Microsoft app registration, then GroupMe's undocumented registrations/verifications endpoints.
+    // It also hosts the phone/email + password login, which uses the same text-code verifications.
     public sealed class MicrosoftSignInResult
     {
         public string AccessToken { get; set; }
@@ -24,6 +25,7 @@ namespace Group10
         private const string ClientId = "ed42a417-9cae-4d2d-a834-84ec9a60bb53";
         private const string AuthorizeAddress = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
         private const string ApiAddress = "https://api.groupme.com/v3/";
+        private const string PasswordAddress = "https://v2.groupme.com/access_tokens";
         private const string AppId = "groupme-web";
         private const string AppVersion = "1.2.3";
         private const int AgeConsentCode = 40690;
@@ -93,6 +95,44 @@ namespace Group10
             return result;
         }
 
+        // Phone/email + password login used by GroupMe's own apps (v2 access_tokens). A 202 reply carries a
+        // verification code: text a PIN, confirm it, then repeat this call with the code.
+        public static async Task<MicrosoftSignInResult> SignInWithPasswordAsync(string username, string password, string verificationCode)
+        {
+            var body = new JsonObject();
+            body["username"] = JsonValue.CreateStringValue(username);
+            body["password"] = JsonValue.CreateStringValue(password);
+            body["grant_type"] = JsonValue.CreateStringValue("password");
+            body["app_id"] = JsonValue.CreateStringValue(AppId);
+            body["app_version"] = JsonValue.CreateStringValue(AppVersion);
+            body["device_id"] = JsonValue.CreateStringValue(GetDeviceId());
+            if (!string.IsNullOrEmpty(verificationCode))
+            {
+                var verification = new JsonObject();
+                verification["code"] = JsonValue.CreateStringValue(verificationCode);
+                body["verification"] = verification;
+            }
+
+            var payload = await PostAsync(PasswordAddress, body);
+            var response = payload.ReadObject("response") ?? payload;
+            return new MicrosoftSignInResult
+            {
+                AccessToken = ReadToken(response) ?? ReadToken(payload),
+                VerificationCode = response.ReadObject("verification").ReadString("code") ?? payload.ReadObject("verification").ReadString("code"),
+            };
+        }
+
+        // Accepts an email, or a phone number in any common format (10-digit numbers are treated as US/Canada).
+        public static string NormalizeUsername(string input)
+        {
+            var value = (input ?? string.Empty).Trim();
+            if (value.Contains("@")) return value;
+            var digits = new string(value.Where(char.IsDigit).ToArray());
+            if (digits.Length == 0) return value;
+            if (value.StartsWith("+", StringComparison.Ordinal)) return "+" + digits;
+            return digits.Length == 10 ? "+1" + digits : "+" + digits;
+        }
+
         // Asks GroupMe to text a PIN; returns the masked phone number hint.
         public static async Task<string> SendPinAsync(string verificationCode)
         {
@@ -143,7 +183,8 @@ namespace Group10
 
         private static async Task<JsonObject> PostAsync(string path, JsonObject body)
         {
-            using (var request = new HttpRequestMessage(HttpMethod.Post, ApiAddress + path))
+            var address = path.StartsWith("https://", StringComparison.Ordinal) ? path : ApiAddress + path;
+            using (var request = new HttpRequestMessage(HttpMethod.Post, address))
             {
                 request.Headers.Add("X-Client-Capabilities", "email-action-gates-v1");
                 request.Content = new StringContent(body.Stringify(), Encoding.UTF8, "application/json");

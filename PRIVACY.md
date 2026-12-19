@@ -6,7 +6,7 @@ Group10 is an independent UWP client for accessing a user's GroupMe account on W
 
 ## Information Group10 accesses
 
-After the user signs in through Microsoft's sign-in page or GroupMe's OAuth page, Group10 receives a GroupMe access token. Group10 uses that token with the public GroupMe API only to perform actions initiated by the user. These include:
+After the user signs in through Microsoft's sign-in page, GroupMe's OAuth page, or with their GroupMe phone number or email and password, Group10 receives a GroupMe access token. Group10 uses that token with the public GroupMe API only to perform actions initiated by the user. These include:
 
 - Reading the user's profile, groups, direct messages, and blocked users.
 - Sending messages, photos, and likes, and creating, leaving, and deleting groups.
@@ -15,7 +15,7 @@ After the user signs in through Microsoft's sign-in page or GroupMe's OAuth page
 - Updating the user's profile, profile photo, and SMS mode.
 - Blocking and unblocking users.
 
-Group10 never sees the user's GroupMe password; it is entered only on Microsoft's or GroupMe's sign-in page. With **Continue with Microsoft**, Group10 briefly receives a Microsoft access token and sends it only to GroupMe to obtain a GroupMe access token; the Microsoft token is not stored. If GroupMe asks to confirm the device, it texts a code to the phone number on the account, and Group10 sends the code you enter to GroupMe. Group10 also sends GroupMe a random device ID that it stores locally.
+With **Continue with Microsoft** or **Continue with GroupMe**, Group10 never sees the user's password; it is entered only on Microsoft's or GroupMe's sign-in page. With **Sign in with phone or email**, the phone number or email and password typed in Group10 are sent only to GroupMe over HTTPS; the password is held in memory only during sign-in and is never stored or logged. With **Continue with Microsoft**, Group10 briefly receives a Microsoft access token and sends it only to GroupMe to obtain a GroupMe access token; the Microsoft token is not stored. If GroupMe asks to confirm the device, it texts a code to the phone number on the account, and Group10 sends the code you enter to GroupMe. Group10 also sends GroupMe a random device ID that it stores locally.
 
 Group10 also uses the following Windows features, only when the user chooses to:
 
@@ -47,6 +47,7 @@ Group10 communicates directly with GroupMe's servers:
 
 - `oauth.groupme.com` for sign-in.
 - `login.microsoftonline.com` for **Continue with Microsoft** sign-in, and `api.groupme.com` `registrations/microsoft` and `verifications` endpoints used by GroupMe's own apps to exchange the Microsoft token and confirm the sign-in code.
+- `v2.groupme.com` `access_tokens` for **Sign in with phone or email**, the endpoint GroupMe's own apps use for password sign-in.
 - `api.groupme.com` for account, group, and message operations.
 - `image.groupme.com` for photo uploads.
 - `video.groupme.com` for video uploads.
