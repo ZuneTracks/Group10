@@ -219,8 +219,22 @@ namespace Group10
                 return;
             }
 
-            var authorization = new Uri("https://oauth.groupme.com/oauth/authorize?client_id=" + Uri.EscapeDataString(ClientConfiguration.GroupMeClientId));
-            var result = await WebAuthenticationBroker.AuthenticateAsync(WebAuthenticationOptions.None, authorization, new Uri(ClientConfiguration.RedirectUri));
+            // /oauth/authorize redirects through plain http, which the phone's broker rejects; open the login dialog directly.
+            var authorization = new Uri("https://oauth.groupme.com/oauth/login_dialog?client_id=" + Uri.EscapeDataString(ClientConfiguration.GroupMeClientId));
+            WebAuthenticationResult result;
+            Diagnostics.Info("Sign-in started");
+            try
+            {
+                result = await WebAuthenticationBroker.AuthenticateAsync(WebAuthenticationOptions.None, authorization, new Uri(ClientConfiguration.RedirectUri));
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Error("Sign-in broker failed.", exception);
+                SetStatus("GroupMe could not complete sign-in (" + exception.Message + ").");
+                return;
+            }
+
+            Diagnostics.Info("Sign-in result " + result.ResponseStatus + "; http=" + result.ResponseErrorDetail + "; redirect=" + DescribeRedirect(result.ResponseData));
             string token;
             if (result.ResponseStatus == WebAuthenticationStatus.UserCancel)
             {
@@ -230,7 +244,7 @@ namespace Group10
 
             if (result.ResponseStatus != WebAuthenticationStatus.Success)
             {
-                SetStatus("GroupMe could not complete sign-in.");
+                SetStatus("GroupMe could not complete sign-in (HTTP " + result.ResponseErrorDetail + ").");
                 return;
             }
 
@@ -1892,6 +1906,14 @@ namespace Group10
                 Diagnostics.Error("The group could not be created.", exception);
                 SetStatus("The group could not be created.");
             }
+        }
+
+        private static string DescribeRedirect(string responseData)
+        {
+            Uri callback;
+            if (string.IsNullOrEmpty(responseData)) return "none";
+            if (!Uri.TryCreate(responseData, UriKind.Absolute, out callback)) return "unparsed";
+            return callback.Scheme + "://" + callback.Host + callback.AbsolutePath + (responseData.Contains("access_token=") ? " (token)" : " (no token)");
         }
 
         private static bool TryGetToken(string responseData, out string token)
